@@ -185,6 +185,59 @@ async function run(label, viewport, touch){
   ok(!/第3ライン：自分「[^」]+」 対/.test(L8),'（よくある質問③）第3ラインのバトルはもう終わっているので、やり直さない '+JSON.stringify(L8.slice(-300)));
   ok(L8.includes('第4ライン：自分の「') && s8.players[1].heart.length===2 && s8.players[1].heart[1].turned,'（よくある質問③）次の第4ラインからバトルを行う（自分の不戦勝で、相手のハートがダウン）');
   ok(s8.phase===2 && !s8.battle,'（よくある質問③）第4ラインより外側にホロビトはいないので、バトルフェイズのバトルを終える');
+
+  // ---- 公式サイトのよくある質問（2026-12-01 取得）----
+  // FAQ「オーバートリガーで、いまバトルしているラインにオーバービートで出したホロビトの『バトルが終わったとき』は発動する」
+  // 負けた相手のハート（妖狐 七尾 HB01-031: オーバーT・バトルが終わったとき、赤のエナを未使用にして回復）でオーバービートする
+  await setup({line:[['HB01-001']]},{line:[['HD01-001']], ena:[{k:'HD01-001',turned:true}], heart:['HD01-001',{k:'HB01-031',turned:true}]});
+  await battle(); await choose('トリガーを使う');
+  let pf=await picks(); let sf=await S();
+  ok(pf.includes(sf.players[1].line[0][0].uid),'（公式FAQ）オーバートリガー: いまバトルしている第1ラインのホロビト（ダウン中）にも重ねられる');
+  await tap(sf.players[1].line[0][0].uid); await settle();
+  pf=await picks(); sf=await S();
+  ok(sf.players[1].line[0].length===2 && sf.players[1].line[0][1].key==='HB01-031' && pf.length===1 && pf[0]===sf.players[1].ena[0].uid,
+     '（公式FAQ）バトルの途中で重なった「妖狐 七尾」の「バトルが終わったとき」が発動し、赤のエナを選ばせる');
+  await tap(pf[0]); await settle();
+  sf=await S();
+  ok(!sf.players[1].ena[0].turned,'（公式FAQ）選んだエナが未使用になる（効果が最後まで処理される）');
+  // 逆に、「バトルが終わったとき」を持つホロビトが、バトルの途中でオーバービートされたら発動しない
+  await setup({line:[['HB01-031']], ena:[{k:'HD01-001',turned:true}], heart:['HD01-001',{k:'HB01-097',turned:true}]},{line:[['HB01-033']]});
+  await battle(); await choose('トリガーを使う');
+  sf=await S();
+  await tap(sf.players[0].line[0][0].uid); await settle();
+  sf=await S();
+  ok(sf.players[0].line[0].length===2 && sf.players[0].line[0][1].key==='HB01-097' && sf.players[0].ena[0].turned && (await log()).includes('もうラインの一番上にいないので'),
+     '（公式FAQ）逆に、重ねられた側の「妖狐 七尾」の「バトルが終わったとき」は発動しない（エナはそのまま）');
+
+  // FAQ「ヨスズメ」: チェック処理の間も、ワザゾーンのワザ・ブーストのパワーは同じラインのホロビトに加算されている。
+  // 第1ラインのレオまる（2000）にブースト +2000 → 4000 なら、破壊されたハートの ヨスズメ(HB01-021) を第2ラインに出せる
+  await setup({hand:['HD02-010'], line:[['HD01-001']], ena:['HD02-001'], heart:['HD01-001',{k:'HB01-021',turned:true}]},{line:[['HB01-033']]});
+  await battle0(); await choose('ブーストで使う');   // 使えるものがなくなるので、そのまま両者パスになり、勝敗が決まる
+  ok((await opts()).some(t=>t.includes('エントリーT')),'（公式FAQ ヨスズメ）負けて、ハートの ヨスズメ が破壊される');
+  await choose('トリガーを使う');
+  // 出し先は第2ラインだけ（第1ラインのレオまるに重ねると、その隣の第2ラインに 4000 以上がいない）なので、選ぶ画面を出さずに出す
+  const yoS=await S();
+  ok(yoS.players[0].line[1][0]?.key==='HB01-021' && (await log()).includes('第2ラインに出した'),'（公式FAQ ヨスズメ）隣の第1ラインのレオまるは 2000＋ブースト2000＝4000 なので、第2ラインに出せる');
+  // ブーストがなければ 2000 なので出せない
+  await setup({line:[['HD01-001']], heart:['HD01-001',{k:'HB01-021',turned:true}]},{line:[['HB01-033']]});
+  await battle();
+  const yo2=await opts();
+  ok(!yo2.some(t=>t.includes('トリガーを使う')) && (await q()).includes('隣のラインにパワー 4000 以上のホロビトがいない'),
+     '（公式FAQ ヨスズメ）ブーストがなく 2000 のままなら出せないので、トリガーは使えない（理由を示す） '+JSON.stringify(yo2));
+  await p.evaluate(()=>{ fxAsk=null; picking=null; closeSheet(); });
+
+  // FAQ「同じタイミングで複数の効果が発動したら、先手プレイヤーの効果から解決する」（総合ルール 7.8.3）
+  // 両者の 妖狐 七尾 が引き分け → 両方の「バトルが終わったとき」。先手は相手
+  await setup({line:[['HB01-031']], ena:[{k:'HD01-001',turned:true}]},{line:[['HB01-031']], ena:[{k:'HD01-001',turned:true}]},{first:1});
+  await battle();
+  let so=await S(); pf=await picks();
+  ok(!(await p.isVisible('#sheet button[data-fxa]')) && pf.length===1 && pf[0]===so.players[1].ena[0].uid && (await log()).includes('先手（相手）の効果から処理する'),
+     '（公式FAQ）同時に発動した両者の効果は、順番を聞かずに先手（相手）の効果から処理する');
+  await tap(pf[0]); await settle();
+  so=await S(); pf=await picks();
+  ok(!so.players[1].ena[0].turned && pf.length===1 && pf[0]===so.players[0].ena[0].uid,'（公式FAQ）先手の効果が終わってから、後手（自分）の効果を処理する');
+  await tap(pf[0]); await settle();
+  ok(!(await S()).players[0].ena[0].turned,'（公式FAQ）後手の効果も最後まで処理される');
   // オーバーT: コストが小さいホロビトの上にオーバービートで出す
   await setup({line:[['HB01-001']]},{line:[['HD01-001'],['HB01-001']], heart:['HD01-001',{k:'HB01-033',turned:true}]});
   await battle(); await choose('トリガーを使う');
@@ -223,7 +276,7 @@ async function run(label, viewport, touch){
   s8=await S(); pk=await picks();
   ok(pk.length===2 && pk.includes(s8.players[1].line[1][0].uid),'エントリートリガー（オーバービート）: 下にできるのは、コストが小さい（3より小さい）ラインの一番上のホロビト');
   await tap(s8.players[1].line[1][0].uid);
-  ok((await q()).includes('同時に 2 つの効果'),'出たとき（アカナー）とオーバービートされるとき（すやすやジャンボ）が同時に発動し、順番を選ぶ');
+  ok((await q()).includes('同時に 2 つの相手の効果') && (await q()).includes('7.8.4'),'出たとき（アカナー）とオーバービートされるとき（すやすやジャンボ）が同時に発動し、どちらも相手の効果なので、相手が順番を選ぶ（総合ルール 7.8.4）');
   await choose('すやすやジャンボ');
   s8=await S();
   ok(s8.players[1].line[1].length===2 && top(s8,1,1).key==='HD01-010' && !s8.players[1].line[1][0].turned && s8.players[1].hand.length===1,

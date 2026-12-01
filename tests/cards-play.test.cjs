@@ -260,6 +260,15 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await moveTo(await inZone(0,'hand','HB01-058'),'line',0);
   await tap(await top(1,1));
   ok((await log()).includes('正面にホロビトがいないので'),'HB01-058: 正面にホロビトがいなければ入れ替えない（印字の注記）');
+  // 重なっているカードも、順番・状態を変えずに一緒に動く（公式サイトのよくある質問 2026-12-01）
+  await setup({hand:['HB01-058']},{line:[['HB01-001',{k:'HD01-001',turned:true}],['HD02-003']]});
+  await moveTo(await inZone(0,'hand','HB01-058'),'line',0);
+  await tap(await top(1,1));
+  await ans(0);
+  s=await S();
+  ok(s.players[1].line[0].length===1 && s.players[1].line[0][0].key==='HD02-003' &&
+     s.players[1].line[1].map(c=>c.key).join()==='HB01-001,HD01-001' && s.players[1].line[1][1].turned && !(await p.isVisible('#sheet button[data-fxa]')),
+     'HB01-058: 正面のホロビトに重なっているカードも、順番・ダウンの状態を変えずに一緒に入れ替わる（聞かない。公式サイトのよくある質問）');
 
   // HB01-037 出たとき、山札の一番上を見る。そのカードを山札の一番下に置いてもよい
   await setup({hand:['HB01-037']});
@@ -303,6 +312,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await tap(await top(0,1));   // 第2ラインのレオまるを選ぶ
   s=await S();
   ok(s.players[0].line[0][0].key==='HD01-001' && s.players[0].line[1][0].key==='HB01-024','HB01-024: 選んだホロビトと場所が入れ替わる（下にカードがなければ聞かない）');
+  // 下にカードがあっても聞かず、重なっているカードごと動かす（公式サイトのよくある質問 2026-12-01）
+  await setup({hand:['HB01-024'], line:[[],['HB01-001',{k:'HD01-001',turned:true}]]});
+  await moveTo(await inZone(0,'hand','HB01-024'),'line',0);
+  await tap(await top(0,1));
+  s=await S();
+  ok(s.players[0].line[0].map(c=>c.key).join()==='HB01-001,HD01-001' && s.players[0].line[0][1].turned && s.players[0].line[1].length===1 && s.players[0].line[1][0].key==='HB01-024',
+     'HB01-024: 選んだホロビトに重なっているカードも、順番・ダウンの状態を変えずに一緒に動く（公式サイトのよくある質問）');
 
   // HB01-030 出たとき、手札からコスト2以下の赤のホロビトを1体、ラインに出してもよい（コストは支払わない）
   await setup({hand:['HB01-030','HD01-001','HD01-012']});
@@ -409,6 +425,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   s=await S();
   ok(!s.players[0].ena[0].turned && s.players[0].ena[1].turned,'HB01-031: 選んだ赤のエナが未使用（縦向き）になる');
   ok(!s.players[0].line[0][0].turned && (await log()).includes('回復した'),'HB01-031: 「このホロビトを回復する」→ ダウンしていた七尾が縦向きになる');
+  // 赤のエナが1枚もなくても回復する（公式サイトのよくある質問「妖狐 七尾」2026-12-01）
+  await setup({line:[[{k:'HB01-031',turned:true}]], ena:[{k:'HD02-001',turned:true}]});
+  await tap(await top(0,0)); await fxbtn('バトルが終わったとき');
+  s=await S();
+  ok(!s.players[0].line[0][0].turned && s.players[0].ena[0].turned && (await log()).includes('未使用にするカードがない') && !(await log()).includes(' を未使用（縦向き）にした'),
+     'HB01-031: 赤のエナがなくても、未使用にする処理だけを飛ばして回復する（公式サイトのよくある質問）');
 
   // HD01-014 バトルが終わったとき、自分のホロビトを1体選び、回復する
   await setup({line:[[{k:'HD01-014',turned:true}]]});
@@ -799,6 +821,15 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   if((await opts()).some(t=>t.includes('無知の視'))) await choose('無知の視');
   ok((await log()).includes('シミュレーターでは処理しません'),'HB01-077: 「次のラインに使ってもよい」は未確定のため処理せず、手で処理するよう案内する');
   await close();
+  // 相手が使ったワザは選べない（持ち主が明記されていなければ自分のカード。総合ルール 8.2.1、公式サイトのよくある質問「山姥ヤマヒメ」）
+  await setup({line:[['HB01-077']], heart:H5},{hand:['HB01-076'], line:[['HD01-001']], ena:[B()], heart:H5});
+  await battle();
+  for (let i=0;i<4 && (await opts()).some(t=>t.includes('無知の視')||t.startsWith('パス'));i++)
+    await choose((await opts()).some(t=>t.includes('無知の視')) ? '無知の視' : 'パス');
+  s=await S();
+  ok(s.players[1].grave.some(c=>c.key==='HB01-076') && (await log()).includes('このバトルで使われたコスト1のワザがないので、選べない') && !(await log()).includes('無知の視 を選んだ'),
+     'HB01-077: このバトルで相手だけがコスト1のワザを使ったときは、選べない（相手のワザは選べない。公式サイトのよくある質問）');
+  await close();
   // バトルで破壊されたら発動しない: 「バトルが終わったとき」の効果を発動するのは、そのときラインにいるホロビトだけ（総合ルール 6.3.2.12）。
   // 破壊（ホロビトへのダメージ 6.3.2.10）はその前に済んでいる
   await setup({hand:['HB01-076'], line:[[{k:'HB01-077',turned:true}]], ena:[B()], heart:H5},{line:[['HB01-061']], heart:H5});   // 4500+3000 は 巨ダマ 18000 に負ける
@@ -850,9 +881,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   pk=await picks();
   ok(pk.length===2,'HB01-091: 両隣（第1・第3ライン）のホロビトだけを候補に出す（第4ラインは候補にしない）');
   await tap(pk[1]);
-  await choose('一番上のカードだけ入れ替える').catch(async()=>{});
   s=await S();
-  ok(s.players[0].line[1][0].key==='HB01-074x'||s.players[0].line[2][0].key==='HB01-091'||s.players[0].line[1][0].key!=='HB01-091',
+  ok(s.players[0].line[1][0].key!=='HB01-091' && s.players[0].line.some((st,i)=>(i===0||i===2) && st.length===1 && st[0].key==='HB01-091'),
      'HB01-091: 選んだホロビトと位置が入れ替わる');
   await close();
 

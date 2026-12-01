@@ -78,7 +78,7 @@ async function run(label, viewport, touch){
   await setup({hand:['HD01-001'], line:[[{k:'HD02-009',turned:true}]]},{});
   s=await S(); await moveTo(s.players[0].hand[0].uid,'line',0);
   const choose=await p.evaluate(()=>document.querySelectorAll('#sheet button[data-fxa]').length);
-  ok(choose===3 && (await p.evaluate(()=>document.querySelector('#sheet .fxq').textContent)).includes('順番は未確定'),'同時に2つ発動 → 順番を選ぶ画面（2択＋中断）');
+  ok(choose===3 && (await p.evaluate(()=>document.querySelector('#sheet .fxq').textContent)).includes('7.8.4'),'同時に2つ発動（どちらも自分の効果）→ 自分が順番を選ぶ画面（2択＋中断。総合ルール 7.8.4）');
   await clickSheet('button[data-fxa="1"]'); await wait(100);
   s=await S(); ok(s.players[0].deck.length===8,'順番を選ぶと、残りも続けて処理され合計2枚引く');
 

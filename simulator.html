@@ -1185,7 +1185,7 @@ var PART_FX = {
       startPick(cands, "相手のホロビトを" + a.n + "体選んでください（ラインの一番上のホロビトから。束の下のカードはホロビトとして扱われません）",
         function(uid){ x.sel = [findCard(uid).card]; focusTgt(uid); fxLog(nm(x.sel[0]) + " を選んだ"); next(); },
         function(){ x.sel = null; fxLog("選ぶ処理は手で行う"); next(); }, "手で処理する"); } },
-  may_swap_with_front:     { how:"選択", why:"選んだ相手のホロビトを、このホロビトの正面のホロビトと入れ替える。正面にホロビトがいなければ入れ替えられない（印字の注記）",
+  may_swap_with_front:     { how:"選択", why:"選んだ相手のホロビトを、このホロビトの正面のホロビトと入れ替える。正面にホロビトがいなければ入れ替えられない（印字の注記）。重なっているカードも順番・状態を変えずに一緒に動かす（公式サイトのよくある質問 2026-12-01）",
     run:function(x, a, next){
       var pick = x.sel && x.sel[0], l1 = locOf(x.card);
       if (!pick || !l1 || l1.zone !== "line") return fxManual(a, "may_swap_with_front", next);
@@ -1194,22 +1194,11 @@ var PART_FX = {
       if (front.uid === pick.uid){ fxLog("選んだホロビトが正面のホロビトなので、入れ替えても変わらない"); return next(); }
       var l2 = locOf(pick);
       var no = function(){ fxLog("入れ替えなかった"); next(); };
-      var swapTop = function(){
-        var s2 = state.players[l2.pi].line[l2.idx];
-        var a1 = fst.pop(), a2 = s2.pop();
-        fst.push(a2); s2.push(a1);
-        fxLog(nm(a1) + " と " + nm(a2) + " を入れ替えた（一番上のカードだけ）"); render(); next();
-      };
-      var swapStack = function(){
-        var P = state.players[l2.pi], t = P.line[l1.idx];
-        P.line[l1.idx] = P.line[l2.idx]; P.line[l2.idx] = t;
-        fxLog("相手の第" + (l1.idx + 1) + "ラインと第" + (l2.idx + 1) + "ラインを、重なっているカードごと入れ替えた"); render(); next();
-      };
       var go = function(){
-        if (fst.length === 1 && locOf(pick).stack.length === 1) return swapTop();
-        fxChoose("「入れ替える」とき、重なっているカードも一緒に動くのかは印字に書かれていません。どちらにしますか？",
-          ["重なっているカードごと入れ替える", "一番上のカードだけ入れ替える", "入れ替えない"],
-          function(i){ if (i === 0) swapStack(); else if (i === 1) swapTop(); else no(); }, no);
+        var P = state.players[l2.pi], t = P.line[l1.idx], many = P.line[l1.idx].length > 1 || P.line[l2.idx].length > 1;
+        P.line[l1.idx] = P.line[l2.idx]; P.line[l2.idx] = t;
+        fxLog("「" + nm(front) + "」と「" + nm(pick) + "」を入れ替えた（相手の第" + (l1.idx + 1) + "ラインと第" + (l2.idx + 1) + "ライン" +
+          (many ? "。重なっているカードも、順番・状態を変えずに一緒に動かした（公式サイトのよくある質問）" : "") + "）"); render(); next();
       };
       if (isAI(x.pi)) return aiLater(function(){ aiSay(x.pi, "正面と入れ替える"); go(); });
       fxChoose("「" + nm(pick) + "」を、正面の「" + nm(front) + "」と入れ替えますか？", ["入れ替える", "入れ替えない"],
@@ -1335,30 +1324,17 @@ var PART_FX = {
       if (!x.sel || !x.sel.length) return fxManual(a, "to_grave", next);
       x.sel.forEach(function(c){ moveCard(c.uid, c.owner, "grave"); });
       fxLog(x.sel.map(nm).join("・") + " を墓地に置いた"); render(); next(); } },
-  may_swap_position:       { how:"選択", why:"選んだホロビトと場所を入れ替える。どちらかの下にカードがあるときは、束ごと動かすのか一番上だけなのかが印字から分からないので聞く",
+  may_swap_position:       { how:"選択", why:"選んだホロビトと場所を入れ替える。重なっているカードも順番・状態を変えずに一緒に動かす（公式サイトのよくある質問 2026-12-01）",
     run:function(x, a, next){
       if (!x.sel || !x.sel.length) return fxManual(a, "may_swap_position", next);
       var other = x.sel[0], l1 = locOf(x.card), l2 = locOf(other);
       if (!l1 || !l2 || l1.zone !== "line" || l2.zone !== "line" || l1.pi !== l2.pi)
         return fxManual(a, "may_swap_position", next);
-      var swapTop = function(){
-        var s1 = state.players[l1.pi].line[l1.idx], s2 = state.players[l2.pi].line[l2.idx];
-        var c1 = s1.pop(), c2 = s2.pop();
-        s1.push(c2); s2.push(c1);
-        fxLog(nm(c1) + " と " + nm(c2) + " の場所を入れ替えた（一番上のカードだけ）");
-        render(); next();
-      };
-      var swapStack = function(){
-        var P = state.players[l1.pi], s1 = P.line[l1.idx], s2 = P.line[l2.idx];
-        P.line[l1.idx] = s2; P.line[l2.idx] = s1;
-        fxLog("第" + (l1.idx + 1) + "ラインと第" + (l2.idx + 1) + "ラインを、重なっているカードごと入れ替えた");
-        render(); next();
-      };
-      if (l1.stack.length === 1 && l2.stack.length === 1) return swapTop();
-      fxChoose("「位置を入れ替える」とき、重なっているカードも一緒に動くのかは印字に書かれていません。どちらにしますか？",
-        ["重なっているカードごと入れ替える", "一番上のカードだけ入れ替える", "入れ替えない"],
-        function(i){ if (i === 0) swapStack(); else if (i === 1) swapTop(); else { fxLog("入れ替えなかった"); next(); } },
-        function(){ fxLog("入れ替えなかった"); next(); }); } },
+      var P = state.players[l1.pi], s1 = P.line[l1.idx], s2 = P.line[l2.idx], many = s1.length > 1 || s2.length > 1;
+      P.line[l1.idx] = s2; P.line[l2.idx] = s1;
+      fxLog("「" + nm(x.card) + "」と「" + nm(other) + "」の場所を入れ替えた（第" + (l1.idx + 1) + "ラインと第" + (l2.idx + 1) + "ライン" +
+        (many ? "。重なっているカードも、順番・状態を変えずに一緒に動かした（公式サイトのよくある質問）" : "") + "）");
+      render(); next(); } },
   barrier_damage_back:     { how:"自動", why:"このホロビトが持つ「Xバリア」の X と同じ数のダメージを相手に与える。「トドメは刺せない」の注記があれば、ハートが0枚でも勝ちにしない",
     run:function(x, a, next){
       var n = null;
@@ -1408,6 +1384,8 @@ var PART_FX = {
     run:function(x, a, next){
       // 「それを未使用にし」（HB01-031）と「未使用にする」（HB01-070）のどちらも、直前に選んだカードが対象
       if ((a.target && a.target !== "それ") || !x.sel) return fxManual(a, "make_unused", next);
+      // 選べるエナがなかったときは、未使用にする処理だけを行わず、続く処理（回復など）は行う（公式サイトのよくある質問「妖狐 七尾」）
+      if (!x.sel.length){ fxLog("未使用にするカードがない（このあとの処理は行う）"); return next(); }
       x.sel.forEach(function(c){ c.turned = false; });
       fxLog(x.sel.map(nm).join("・") + " を未使用（縦向き）にした"); render(); next(); } },
   recover:                 { how:"自動", why:"回復＝ダウンしているカードを縦向きにすること（手引書 用語解説）。「正面のホロビト」は相手の同じ番号のライン（手引書）。ワザに印字された「このホロビト」は、そのワザを使うホロビト(PR-012)。対象が印字されていない「回復する」(HB01-098) は、同じ文の条件が「ダウンしているハート」なので、ダウンしているハートを全て回復する（何枚かは印字されていない。→ rules_guess.md B-2）",
@@ -1475,13 +1453,13 @@ var PART_FX = {
   cannot_be_overbeaten:    { how:"自動", why:"印を付ける。このホロビトの上にはオーバービートで出せない", badge:function(){ return "オーバービートされない"; } },
   no_overbeat_from_hand:   { how:"自動", why:"手札から出すときだけ、オーバービートを選べなくする（トリガーで出すときは印字の対象外）",
     badge:function(){ return "手札からはオーバービート不可"; } },
-  cannot_play_without_neighbor_power: { how:"自動", why:"出し先の隣のライン（内側と外側）の一番上のホロビトの、印字のパワーを見る。読めないカードや、パワーを変える効果を持つカードが隣にいるときは判定できないと伝える",
+  cannot_play_without_neighbor_power: { how:"自動", why:"出し先の隣のライン（内側と外側）の一番上のホロビトのパワーを見る。バトル中のラインのホロビトは、ワザゾーンのワザ・ブーストを足したパワーで見る（チェック処理の間も同じ。公式サイトのよくある質問「ヨスズメ」）。トリガーで出すときも同じ条件で見る。読めないカードや、パワーを変える効果を持つカードが隣にいるときは判定できないと伝える",
     badge:function(a){ return "隣に " + a.n + " 以上が必要"; } },
   damage_to_opponent_plus: { how:"質問", why:"バトルで相手プレイヤーにダメージを与えるときに、足すか聞く（ワザの印字の「このホロビト」がどのホロビトを指すかは印字からは分からない）" },
-  select_waza_in_this_battle: { how:"選択", why:"このバトルで使われたワザは、シミュレーターが記録している（B.used）。印字のコストで絞る。どちらのプレイヤーのワザかは印字されていないので、両方を候補に出す",
+  select_waza_in_this_battle: { how:"選択", why:"このバトルで使われたワザは、シミュレーターが記録している（B.used）。印字のコストで絞る。選べるのは自分が使ったワザだけ（持ち主が明記されていないカードは自分のカード。総合ルール 8.2.1、公式サイトのよくある質問「山姥ヤマヒメ」）",
     run:function(x, a, next){
       var B = state.battle, cands = [];
-      if (B && B.used) [0, 1].forEach(function(p){
+      if (B && B.used) [x.pi].forEach(function(p){
         B.used[p].forEach(function(uid){
           var f = findCard(uid), d = f && cardDef(f.card);
           if (f && d && d.cost === a.n) cands.push(f.card);
@@ -1494,7 +1472,7 @@ var PART_FX = {
       fxChoose("このバトルで使われていたコスト" + a.n + "のワザを" + a.m + "枚選んでください。",
         cands.map(nm), function(i){ pick(cands[i]); },
         function(){ x.sel = null; fxLog("選ぶ処理は手で行う"); next(); }); } },
-  may_use_on_next_line:    { how:"手動", why:"「次のライン」がどのラインを指すか、コストを払うのか、パワーがどう足されるのかが印字から決められないため、未実装（→ rules_guess.md B-5）。選んだカードだけ記録に残す" },
+  may_use_on_next_line:    { how:"手動", why:"「次のライン」が番号の次のラインか、次にバトルするラインかが印字にも公式の資料にも書かれていないため、未実装（→ rules_guess.md B-5）。コストは支払わず、ワザの使う条件は使うラインで満たす必要があり、使ったワザはワザゾーンへ移ってバトルのあと墓地へ行くことは、公式サイトのよくある質問で分かっている。選んだカードだけ記録に残す" },
   may_discard_waza_from_hand: { how:"選択", why:"手札の印字のコストで候補を絞る（コストの増減は計算しない）。捨てない道もある",
     run:function(x, a, next){
       var P = state.players[x.pi];
@@ -1838,6 +1816,18 @@ function neighborPowerSt(pi, idx, n){
     if (!t) return;
     var d = t.up ? cardDef(t) : null;
     if (!d || d.type !== "ホロビト" || typeof d.power !== "number"){ unsure = true; return; }
+    // バトル中のラインのホロビトは、ワザゾーンのワザ・ブーストのパワーも足した値で見る
+    //（ワザ・ブーストはワザゾーンにあるかぎり、同じラインの自分のホロビトのパワーに加算される。チェック処理の間も同じ。
+    //  公式サイトのよくある質問「ヨスズメ」2026-12-01）
+    var B = state.battle;
+    if (B && B.line === i && battler(pi) === t){
+      var L = livePower(pi);
+      if (L && !L.err){
+        if (L.tot >= n) found = true;
+        else if (L.pend) unsure = true;
+        return;
+      }
+    }
     if (d.power >= n) found = true;
     else if (hasPowerFx(t)) unsure = true;
   });
@@ -2047,13 +2037,24 @@ function fire(t, done){
   resolveAb(t.ctx || ctxOf(t.card), t.ab, function(){ focusReset(); render(); if (done) done(); });
 }
 // 同時に複数発動するときの順番は未確定なので、プレイヤーに選ばせる
+// 同時に発動した効果: 先手プレイヤーのカードの効果をすべて処理してから、後手プレイヤーのカードの効果を処理する（総合ルール 7.8.3）。
+// 同じプレイヤーの効果が複数あれば、そのプレイヤーが順番を選ぶ（7.8.4。公式サイトのよくある質問 2026-12-01 も同じ）
 function runQueue(q, done){
   var end = function(){ render(); if (done) done(); };
   if (!q.length) return end();
   if (q.length === 1) return fire(q.shift(), end);
-  fxChoose("同時に " + q.length + " つの効果が発動します。処理する順番は未確定なので、先に処理するものを選んでください。",
-    q.map(function(t){ return nm(t.card) + "：" + t.why; }),
-    function(i){ var t = q.splice(i, 1)[0]; fire(t, function(){ runQueue(q, done); }); },
+  var f = state.first, own = function(t){ return t.card && t.card.owner; };
+  var grp = (f === 0 || f === 1) ? q.filter(function(t){ return own(t) === f; }) : [];
+  if (!grp.length) grp = (f === 0 || f === 1) ? q.filter(function(t){ return own(t) === 1 - f; }) : [];
+  if (!grp.length) grp = q.slice();
+  var mixed = grp.length < q.length && !q._told;
+  if (mixed){ q._told = true; fxLog("同時に発動した効果は、先手（" + SIDE_NAME[f] + "）の効果から処理する（総合ルール 7.8.3）"); }
+  var go = function(t){ q.splice(q.indexOf(t), 1); fire(t, function(){ runQueue(q, done); }); };
+  if (grp.length === 1) return go(grp[0]);
+  var who = own(grp[0]) === 0 || own(grp[0]) === 1 ? SIDE_NAME[own(grp[0])] : "";
+  fxChoose("同時に " + grp.length + " つの" + (who ? who + "の" : "") + "効果が発動します。処理する順番は" + (who ? who : "使用者") + "が選びます（総合ルール 7.8.4）。先に処理するものを選んでください。",
+    grp.map(function(t){ return nm(t.card) + "：" + t.why; }),
+    function(i){ go(grp[i]); },
     function(){ fxLog("処理を中断した"); end(); });
 }
 // test: その発火条件の引数を見て、発動するかを決める（省略すると常に発動）。
@@ -3057,12 +3058,27 @@ function overTargets(p, h){
   var d = cardDef(h); if (!d || typeof d.cost !== "number") return [];
   var hl = locOf(h);
   if (hl && hl.zone === "hand" && selfEffectArgs(h.key, "no_overbeat_from_hand")) return [];
-  var out = [];
-  state.players[p].line.forEach(function(st){
+  var out = [], nb = selfEffectArgs(h.key, "cannot_play_without_neighbor_power");
+  state.players[p].line.forEach(function(st, i){
     var t = st[st.length - 1], td = t && t.up ? cardDef(t) : null, tc = t ? curCost(t) : null;
+    // 「隣のラインにパワー N 以上のホロビトがいないなら出せない」（ヨスズメ HB01-021）は、トリガーで出すときも同じ（公式サイトのよくある質問）
+    if (nb && neighborPowerSt(p, i, nb.n) === "off") return;
     if (td && td.type === "ホロビト" && tc !== null && tc < d.cost && noOverbeatSt(t) === "off") out.push(t);
   });
   return out;
+}
+// トリガーで「新しいラインに出す」ときのライン。出せないなら -1。
+// 新しいラインは自分のホロビトがいない一番内側のラインだけ（総合ルール 6.2.5.4）なので、そこに出せなければ飛ばさない
+function trigEmptyLine(p, h){
+  var fe = firstEmptyLine(p); if (fe < 0) return -1;
+  var nb = selfEffectArgs(h.key, "cannot_play_without_neighbor_power");
+  return nb && neighborPowerSt(p, fe, nb.n) === "off" ? -1 : fe;
+}
+// 隣のラインのパワーが印字だけでは決められないとき、選択肢に添える注意
+function trigLineNote(p, h, idx){
+  var nb = selfEffectArgs(h.key, "cannot_play_without_neighbor_power");
+  return nb && idx >= 0 && neighborPowerSt(p, idx, nb.n) === "unsure"
+    ? "（隣のラインのパワーが印字だけでは決められません。パワー " + nb.n + " 以上のホロビトがいるか確かめてから選んでください）" : "";
 }
 // トリガーでラインに出す（コストは支払わない）。出たときの効果・オーバービートのダウン解除はいつもどおり
 function triggerToLine(p, h, idx, commit, next){
@@ -3084,11 +3100,13 @@ function pickOver(p, h, commit, next, onCancel){
 var HEART_TRIGGERS = {
   // エントリートリガー: そのホロビトを空いているラインの1番前に出す（コストは支払わない）。オーバービートでも出せる
   "エントリーT": {
-    can:function(p, h){ return firstEmptyLine(p) >= 0 || overTargets(p, h).length > 0; },
-    cant:function(){ return "空いているラインがなく、オーバービートできるホロビトもいない"; },
+    can:function(p, h){ return trigEmptyLine(p, h) >= 0 || overTargets(p, h).length > 0; },
+    cant:function(p, h){ return p !== undefined && h && firstEmptyLine(p) >= 0 && selfEffectArgs(h.key, "cannot_play_without_neighbor_power")
+      ? "隣のラインにパワー " + selfEffectArgs(h.key, "cannot_play_without_neighbor_power").n + " 以上のホロビトがいないので出せず、オーバービートできるホロビトもいない（印字の効果）"
+      : "空いているラインがなく、オーバービートできるホロビトもいない"; },
     run:function(p, h, commit, next){
-      var fe = firstEmptyLine(p), labels = [], acts = [];
-      if (fe >= 0){ labels.push("空いているラインの1番前（第" + (fe + 1) + "ライン）に出す"); acts.push(function(){ triggerToLine(p, h, fe, commit, next); }); }
+      var fe = trigEmptyLine(p, h), labels = [], acts = [];
+      if (fe >= 0){ labels.push("空いているラインの1番前（第" + (fe + 1) + "ライン）に出す" + trigLineNote(p, h, fe)); acts.push(function(){ triggerToLine(p, h, fe, commit, next); }); }
       if (overTargets(p, h).length){ labels.push("オーバービートで出す（下にするホロビトを選ぶ）"); acts.push(function(){ pickOver(p, h, commit, next); }); }
       if (acts.length === 1) return acts[0]();
       // AI: 「かんたん」は空いているラインに出す（ホロビトが多いほど有利。ティザー⑧・入門⑧）。「ふつう」はこのあとのバトルを見通して選ぶ
@@ -3140,16 +3158,16 @@ function bEnd(){
   if (!B.done.ended){
     B.done.ended = true;
     var q = [];
+    // 発動するのは、バトルが終了したとみなすときに「そのラインのホロビト」（総合ルール 6.3.2.12）。
+    // バトルの途中でオーバービートで出たホロビトも含む（公式サイトのよくある質問 2026-12-01）
     [0, 1].forEach(function(p){
-      if (!B.users[p]) return;
-      var c = battler(p);
-      if (!c){
+      var t = lineTop(p, B.line), c = t && t.up && isHolo(t) ? t : null;
+      if (c && fxOn()) q = q.concat(triggersOf(c, "ended", "バトルが終わった"));
+      if (B.users[p] && (!c || c.uid !== B.users[p])){
         var f = findCard(B.users[p]);
         if (f && triggersOf(f.card, "ended", "").length)
           fxLog("「" + nm(f.card) + "」はもうラインの一番上にいないので、「このホロビトのバトルが終わったとき」は発動しない（発動するのは、そのときラインにいるホロビトだけ。総合ルール 6.3.2.12）");
-        return;
       }
-      if (fxOn()) q = q.concat(triggersOf(c, "ended", "バトルが終わった"));
     });
     if (q.length) return runQueue(q, function(){ if (state.battle) bEnd(); });
   }
@@ -5026,7 +5044,7 @@ var OL_ANSWER = {
     // 使うときの出し先を決める
     var place = function(){
       if (kw === "ドローT") return finish(true);
-      var ov = overTargets(0, h), fe = firstEmptyLine(0);
+      var ov = overTargets(0, h), fe = trigEmptyLine(0, h);
       if (kw === "ラストオーバーT"){
         var n = state.players[0].heart.length;   // チェックゾーンに移ったので、いまのハートの枚数（総合ルール 8.3.5.1「その時点の自分のハート」）
         if (n > 1 || !ov.length) return finish(true, { over:null });
