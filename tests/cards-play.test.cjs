@@ -894,14 +894,37 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
      'HB01-092: 一番上のこのカードだけ手札に戻り、下のカードはラインに残る');
   await close();
 
-  // HB01-093 八参る 鬼灯&ガシャ: バトルが始まったとき、自分のエナのコスト3以下の青のワザ1枚を選び、使用してもよい
+  // HB01-093 八参る 鬼灯&ガシャ: バトルが始まったとき、自分のエナのコスト3以下の青のワザ1枚を選び、使用してもよい（コストは支払わない）
+  // バトルの外でメニューから動かしたときは、選ぶところまで。バトルしているホロビトがいないので使えない
   await setup({line:[['HB01-093']], ena:['HB01-085','HB01-074']});
   await tap(await top(0,0)); await fxbtn('バトルが始まったとき');
   pk=await picks();
   ok(pk.length===1,'HB01-093: エナのコスト3以下の青のワザだけを候補に出す（ホロビトは候補にしない）');
   await tap(pk[0]);
-  ok((await log()).includes('シミュレーターでは処理しません'),'HB01-093: 「使用してもよい」はエナから使う経路が未実装のため、手で処理するよう案内する');
+  ok((await log()).includes('バトルしているホロビトがいないので') && (await S()).players[0].ena.some(c=>c.key==='HB01-085'),'HB01-093: バトルの外では、選んだワザは使えず、エナにとどまる');
   await close();
+  // バトルの中: バトルが始まったとき（ワザ・ブーストを使う手順の前。総合ルール 6.3.2.2）に発動し、エナのワザを使う
+  await setup({line:[['HB01-093']], ena:['HB01-085','HD01-001'], heart:H5},{line:[['HB01-061']], heart:H5});
+  await battle();
+  pk=await picks(); s=await S();
+  ok(pk.length===1 && pk[0]===s.players[0].ena[0].uid && (await log()).includes('バトルが始まった'),'HB01-093: バトルが始まると自動で発動し、エナの青のワザ（魂のまにまに）を選ばせる');
+  await tap(pk[0]);
+  ok((await opts()).some(t=>t==='使う') && (await q()).includes('コストは支払いません'),'HB01-093: 「使用してもよい」なので、使うか聞く');
+  await choose('使う');
+  s=await S(); let L93=await log();
+  ok(L93.includes('エナゾーンからワザゾーンに') && L93.includes('コストは支払わない') && !s.players[0].ena.some(c=>c.key==='HB01-085'),
+     'HB01-093: 選んだワザがエナゾーンからワザゾーンに移る（コストは支払わない。公式サイトのよくある質問）');
+  ok(s.players[0].ena.filter(c=>c.key==='HD01-001').every(c=>!c.turned),'HB01-093: ほかのエナは使用済みにならない');
+  ok(s.players[0].ena.length===2 && s.players[1].ena.length===1,'HB01-093: 使ったワザの「このワザを使ったとき」（各プレイヤーは山札の一番上をエナに置く）も発動する');
+  ok(L93.includes('+4000') && L93.includes('パワー'),'HB01-093: 使ったワザのパワー +4000 がバトルのパワーに入る');
+  ok(s.players[0].grave.some(c=>c.key==='HB01-085'),'HB01-093: バトルが終わったら、使ったワザは（元がエナでも）墓地へ（公式サイトのよくある質問）');
+  // 使う条件を満たさなければ使えず、エナにとどまる（無知の視 HB01-076「下にあるカードが1枚以下のホロビトのみ使える」。公式サイトのよくある質問）
+  await setup({line:[['HB01-001','HB01-001','HB01-093']], ena:['HB01-076'], heart:H5},{line:[['HB01-061']], heart:H5});
+  await battle();
+  pk=await picks(); await tap(pk[0]); await choose('使う');
+  s=await S();
+  ok(s.players[0].ena.some(c=>c.key==='HB01-076') && !s.players[0].grave.some(c=>c.key==='HB01-076') && (await log()).includes('元のゾーンにとどまる'),
+     'HB01-093: 使う条件（下にあるカードが1枚以下）を満たさないワザは使えず、エナにとどまる（公式サイトのよくある質問）');
 
   // HB01-095 行くも・ザ・ループ: バトルが終わったとき、このカードを手札に戻す
   await setup({waza:['HB01-095']});

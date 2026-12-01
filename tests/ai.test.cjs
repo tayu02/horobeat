@@ -272,6 +272,19 @@ async function run(label, viewport, touch, full){
     ok(['エナチャージ','出す','召喚フェイズを終える'].every(k=>kinds.some(x=>x.includes(k))),'AI がエナチャージし、ホロビトを出し、フェイズを送った');
     console.log('    AI の記録の種類: '+kinds.length+' 種'); if(process.env.AI_KINDS) console.log(kinds.join('\n'));
   }
+  // AI の 八参る 鬼灯&ガシャ(HB01-093): バトルが始まったとき、エナの青のワザを自分で選んで使う（コストは支払わない。2026-12-01 から自動）
+  await pickAi('easy');
+  await setup({line:[['HB01-001']]},{line:[['HB01-093']], ena:['HB01-085','HD01-001']},{first:0,phase:1});
+  ok(await until(()=>state.phase===2,8000),'（HB01-093）AI が召喚フェイズを終えて、バトルフェイズに入る');
+  // 自分（人）のハートが破壊されたときのチェック処理は、手札に加える（試験の手順）
+  for(let i=0;i<30 && await p.evaluate(()=>!!state.battle);i++){
+    await settle(); await wait(150);
+    if (await p.evaluate(()=>(document.querySelector('#sheet h3')||{}).textContent==='チェック処理（トリガー）' && !!document.querySelector('#sheet button[data-fxa="0"]'))){
+      await wait(450); await p.click('#sheet button[data-fxa="0"]'); await wait(150); }
+  }
+  const s93=await p.evaluate(()=>state);
+  ok(!s93.battle && s93.players[1].grave.some(c=>c.key==='HB01-085') && !s93.players[1].ena.some(c=>c.key==='HB01-085') && s93.players[1].ena.filter(c=>c.key==='HD01-001').every(c=>!c.turned),
+     'AI も「バトルが始まったとき」にエナの青のワザ（魂のまにまに）を使い、バトルのあと墓地へ置く。ほかのエナは使用済みにしない（コストは支払わない）');
   ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'横にはみ出さない');
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();

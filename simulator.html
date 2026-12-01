@@ -1601,9 +1601,28 @@ var PART_FX = {
       if (!cands.length){ fxLog("自分のエナにコスト" + a.n + "以下の" + a.color + "のワザがないので、選べない"); return next(); }
       var pick = function(uid){ x.sel = [findCard(uid).card]; focusTgt(uid); fxLog(nm(x.sel[0]) + " を選んだ"); next(); };
       if (isAI(x.pi)) return aiLater(function(){ aiSay(x.pi, "エナのワザを選ぶ"); pick(cands[0]); });
+      if (isRemote(x.pi)) return olAsk("pick", { what:"エナ", uids:cands, prompt:"あなたのカードの効果：自分のエナからコスト" + a.n + "以下の" + a.color + "のワザを" + a.m + "枚選んでください", optional:true }, function(r){
+        if (r.cancel || !findCard(r.uid)){ x.sel = null; fxLog("選ばなかった"); return next(); }
+        pick(r.uid); });
       startPick(cands, "自分のエナからコスト" + a.n + "以下の" + a.color + "のワザを" + a.m + "枚選んでください（印字のコストで絞っています）",
         pick, function(){ x.sel = null; fxLog("選ばなかった"); next(); }, "選ばない"); } },
-  may_use_it:              { how:"手動", why:"ワザを使う処理はバトルの手順（手札から使う）に組み込まれていて、エナから使う経路は未実装。選んだカードだけ記録に残す" },
+  may_use_it:              { how:"選択", why:"選んだワザを、バトル中のこのラインの自分のホロビトが使う。使わない道もある（「使用してもよい」）。コストは支払わない（印字の注記・総合ルール 9.12.1）。「…のみ使える」などの使う条件は確かめ、満たさなければ使えず元のゾーンにとどまる。使ったワザは元のゾーンからワザゾーンに移り、バトルが終わったら墓地へ（公式サイトのよくある質問）。バトルフェイズアクション（交互に1枚ずつ）の1回には数えない",
+    run:function(x, a, next){
+      var w = x.sel && x.sel[0];
+      if (!w){ fxLog("使うワザを選んでいないので、使わない"); return next(); }
+      var B = state.battle, user = B ? battler(x.pi) : null;
+      if (!B || !user){ fxLog("バトルしているホロビトがいないので、「" + nm(w) + "」は使えない（元のゾーンにとどまる）"); return next(); }
+      var go = function(){
+        useWaza(w.uid, user, function(used){
+          var B2 = state.battle;
+          if (used && B2) B2.used[x.pi].push(w.uid);
+          render(); next();
+        }, { free:true });
+      };
+      var no = function(){ fxLog("「" + nm(w) + "」は使わなかった"); next(); };
+      if (isAI(x.pi)) return aiLater(function(){ aiSay(x.pi, "エナのワザを使う（コストは支払わない）"); go(); });
+      if (isRemote(x.pi)) return olAsk("yesno", { q:"「" + nm(w) + "」を使いますか？（コストは支払わない）" }, function(r){ if (r.yes) go(); else no(); });
+      fxChoose("「" + nm(w) + "」を使いますか？（コストは支払いません）", ["使う", "使わない"], function(i){ if (i === 0) go(); else no(); }, no); } },
   select_waza_in_grave:    { how:"選択", why:"自分の墓地から、印字のコストで絞って選ぶ（コストの増減は計算しない）",
     run:function(x, a, next){
       var P = state.players[x.pi];
@@ -2411,6 +2430,7 @@ function useBoost(uid, user, done){
 //   使ったワザはワザゾーンに横向きで置き、バトルが終わったとき墓地へ（手引書）／左辺の +N はワザのパワー（手引書⑧）
 // 支払い: 選んだエナに、ワザの色が含まれていればよい（総合ルール 7.2.2.1）
 function wazaUsesOf(c){ return (c && c.wazaUsed) || []; }
+function wazaFromLabel(z){ return ({ ena:"エナゾーン", grave:"墓地", deck:"山札", heart:"ハート" })[z] || z; }
 function abBrief(ab){
   var s = "";
   (ab.conditions || []).forEach(function(r){ s += partText(r) + "なら、"; });
@@ -2418,12 +2438,14 @@ function abBrief(ab){
 }
 function evArgs(t){ var a = t.ab.trigger ? t.ab : t.ab.sub[0]; return refOf(a.trigger.event).args || {}; }
 // バトル中に、user（バトル中のホロビト）がワザ uid を使う。done(true) 使った / done(false) 使わなかった
-function useWaza(uid, user, done){
-  done = done || function(){};
+// opt.free: カードの効果で使う。コストを支払わない（総合ルール 9.12.1）。使う条件（「…のみ使える」）は確かめる（公式サイトのよくある質問）。
+//   使ったワザは、元のゾーン（エナなど）からワザゾーンに移り、バトルが終わったら墓地へ（公式サイトのよくある質問）
+function useWaza(uid, user, done, opt){
+  done = done || function(){}; opt = opt || {};
   var f = findCard(uid); if (!f) return done(false);
   var w = f.card, d = cardDef(w), pi = w.owner, P = state.players[pi];
   if (!d || d.type !== "ワザ") return done(false);
-  var af = affordState(w);
+  var af = opt.free ? null : affordState(w);
   if (af && af.st === "no"){ fxLog("使えない：「" + d.name + "」は" + af.why + "。"); render(); return done(false); }
   var stop = function(){ fxLog("「" + d.name + "」を使うのをやめた"); render(); done(false); };
   fxLog("【" + nm(w) + "】" + nm(user) + " がワザを使う");
@@ -2442,18 +2464,20 @@ function useWaza(uid, user, done){
       var r = rs.shift(), fx = PART_FX[r.part];
       var res = fx && fx.limit ? fx.limit(x, r.args || {}) : ASK("「" + partText(r) + "」を満たしていますか？");
       if (res === YES) return next();
-      var no = function(){ fxLog("使えない：「" + partText(r) + "」を満たさない"); render(); done(false); };
+      var no = function(){ fxLog("使えない：「" + partText(r) + "」を満たさない" + (opt.free ? "（使えなかったワザは元のゾーンにとどまる）" : "")); render(); done(false); };
       if (res === NO) return no();
       fxChoose(res.ask, ["満たしている（使える）", "満たしていない（使えない）"], function(i){ if (i === 0) next(); else no(); }, stop);
     })();
   }
   function pay(){
+    if (opt.free){ fxLog("コストは支払わない（効果で使う。総合ルール 9.12.1）"); return place(); }
     payEna(pi, d.cost, d.color_mark, "ワザのコスト", place, stop, function(){ render(); done(false); });
   }
   // 使ったワザはワザゾーンに横向きで置く（確定: 手引書 盤面見本）
   function place(){
+    var from = zoneOfCard(w).zone;
     moveCard(w.uid, pi, "waza"); w.up = true; w.turned = true;
-    fxLog("「" + d.name + "」をワザゾーンに横向きで置いた");
+    fxLog("「" + d.name + "」を" + (from !== "hand" ? wazaFromLabel(from) + "から" : "") + "ワザゾーンに横向きで置いた");
     record();
   }
   function record(){
@@ -2518,7 +2542,7 @@ function battleRun(){
     fxLog("バトルフェイズのバトルがすべて終わった。" + (state.nextFirst !== undefined ? "次のラウンドの先手は" + SIDE_NAME[state.nextFirst] + "。" : "") + "「フェイズ送り」でエンドフェイズへ");
     return render();
   }
-  ({ start:bStart, waza:bWaza, judge:bJudge, after:bAfter, end:bEnd })[b.stage]();
+  ({ start:bStart, begin:bBegin, waza:bWaza, judge:bJudge, after:bAfter, end:bEnd })[b.stage]();
 }
 function askNextFirst(why, cont){
   fxChoose(why + "この場合の次のラウンドの先手は、総合ルールに書かれていません（→ B-1）。次のラウンドの先手を選んでください。",
@@ -2545,6 +2569,19 @@ function bStart(){
     var w = t[0] ? 0 : 1;
     fxLog(L + "：" + SIDE_NAME[w] + "の「" + nm(t[w]) + "」だけがいる → 不戦勝（勝ちとなり、ダメージを与えられる。手引書）");
   } else fxLog(L + "：" + SIDE_NAME[0] + "「" + nm(t[0]) + "」 対 " + SIDE_NAME[1] + "「" + nm(t[1]) + "」");
+  b.stage = "begin"; battleRun();
+}
+// ---- バトル開始時の効果（総合ルール 6.3.2.2）: ワザ・ブーストを使う手順（6.3.2.3）の前に、そのラインのホロビトの「バトルが始まったとき」を発動する ----
+function bBegin(){
+  var b = state.battle;
+  if (!b.done.started){
+    b.done.started = true;
+    var q = [];
+    if (fxOn()) [0, 1].forEach(function(p){ var c = battler(p); if (c) q = q.concat(triggersOf(c, "started", "バトルが始まった")); });
+    if (q.length) return runQueue(q, function(){
+      var B = state.battle; if (!B || state.winner !== undefined) return render();
+      B.stage = "waza"; battleRun(); });
+  }
   b.stage = "waza"; battleRun();
 }
 // ---- バトルフェイズアクション（総合ルール 6.3.2.3 6.3.2.4 6.3.3）: 先手から交互に「ワザを使う」「ブーストする」「パス」から1つ。
