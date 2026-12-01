@@ -172,6 +172,19 @@ async function run(label, viewport, touch){
   let s8=await S();
   ok(s8.players[1].line[2].length===1 && s8.players[1].line[2][0].key==='HD01-010' && s8.players[1].hand.length===1,'エントリートリガー: 第3ラインに出て、「出たとき」で1枚引く（コストは支払わない）');
   ok((await log()).includes('第2ライン'),'そのあと第2ラインのバトルへ進む');
+  // よくある質問③（2026-12-01 受領）: 第3ラインで不戦勝 → 相手がエントリートリガーで第3ラインに出す → 第3ラインでバトルはやり直さず、第4ラインへ
+  //（総合ルール ＊6.3.2.14。第1・第2ラインは同じパワーで引き分けにして、ハートを減らさない）
+  await setup({line:[['HB01-001'],['HB01-001'],['HB01-001'],['HB01-001']]},{line:[['HB01-001'],['HB01-001']], heart:['HD01-001','HD01-001',{k:'HD01-010',turned:true}]});
+  await battle();
+  ok((await log()).includes('第3ライン：自分の「') && (await opts()).some(t=>t.includes('エントリーT')),'（よくある質問③）第3ラインで不戦勝し、相手のハート（エントリートリガー）が破壊される');
+  await choose('トリガーを使う');
+  ok((await opts()).some(t=>t.includes('第3ライン')),'（よくある質問③）相手の第1・第2ラインにはホロビトがいるので、出す先は第3ライン（自分のホロビトがいない最も内側）');
+  await choose('第3ライン');
+  s8=await S(); const L8=await log();
+  ok(s8.players[1].line[2].length===1 && s8.players[1].line[2][0].key==='HD01-010' && !s8.players[1].line[2][0].turned,'（よくある質問③）第3ラインに出たホロビトは、バトルしない（ダウンしていない）');
+  ok(!/第3ライン：自分「[^」]+」 対/.test(L8),'（よくある質問③）第3ラインのバトルはもう終わっているので、やり直さない '+JSON.stringify(L8.slice(-300)));
+  ok(L8.includes('第4ライン：自分の「') && s8.players[1].heart.length===2 && s8.players[1].heart[1].turned,'（よくある質問③）次の第4ラインからバトルを行う（自分の不戦勝で、相手のハートがダウン）');
+  ok(s8.phase===2 && !s8.battle,'（よくある質問③）第4ラインより外側にホロビトはいないので、バトルフェイズのバトルを終える');
   // オーバーT: コストが小さいホロビトの上にオーバービートで出す
   await setup({line:[['HB01-001']]},{line:[['HD01-001'],['HB01-001']], heart:['HD01-001',{k:'HB01-033',turned:true}]});
   await battle(); await choose('トリガーを使う');
