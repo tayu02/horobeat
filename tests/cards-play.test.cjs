@@ -962,6 +962,18 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(s.players[0].heart.length===2 && s.players[0].heart[1].turned,'HB01-098: ダウンしているハートがなければ、山札の上から1枚をダウンさせてハートに加える');
   await close();
 
+  // HD03-017 蜘合 八十雲: バトルが始まったとき、自分の墓地にあるコスト2の青のワザを1枚選び、使用してもよい（コストは支払わない）
+  await setup({line:[['HD03-017']], grave:['HB01-085','HB01-076','HD02-008'], ena:['HD01-001'], heart:H5},{line:[['HB01-061']], heart:H5});
+  await battle();
+  pk=await picks(); s=await S();
+  ok(pk.length===1 && pk[0]===s.players[0].grave[0].uid,'HD03-017: バトルが始まると、墓地のコスト2の青のワザ（魂のまにまに）だけを候補に出す（コスト1の青・コスト2の緑は出さない）');
+  await tap(pk[0]); await choose('使う');
+  s=await S(); let L17=await log();
+  ok(L17.includes('墓地からワザゾーンに') && L17.includes('コストは支払わない') && !s.players[0].ena[0].turned,'HD03-017: 墓地のワザをワザゾーンに移して使う（コストは支払わない）');
+  ok(L17.includes('自分 12000') || L17.includes('12000'),'HD03-017: 使ったワザのパワー +4000 を足す（8000 → 12000）');
+  ok(s.players[0].grave.some(c=>c.key==='HB01-085'),'HD03-017: バトルが終わったら、使ったワザは墓地へ（公式サイトのよくある質問）');
+  ok((await badges(0,0)).includes('ダブルダメージ'),'HD03-017: ダブルダメージの印');
+
   // HB01-099 滅獣 ガシャドクロ: バトルが終わったとき、エナを全て未使用にし、その後4枚選んで使用済みにする
   await setup({line:[['HB01-099']], ena:[{k:B(),turned:true},{k:B(),turned:true},{k:B(),turned:true},{k:B(),turned:true},{k:B(),turned:true},{k:B(),turned:true}]});
   await tap(await top(0,0)); await fxbtn('バトルが終わったとき');

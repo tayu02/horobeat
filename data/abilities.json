@@ -2797,5 +2797,31 @@
         "sep": "\n"
       }
     }
+  ],
+  "HD03-017": [
+    {
+      "keyword": "double_damage"
+    },
+    {
+      "trigger": {
+        "subject": "this_holobito_battle",
+        "event": "started"
+      },
+      "effects": [
+        {
+          "part": "select_waza_in_own_grave_color",
+          "args": {
+            "n": 2,
+            "color": "青",
+            "m": 1
+          }
+        },
+        "may_use_it"
+      ],
+      "note": {
+        "part": "note_no_cost",
+        "sep": "\n"
+      }
+    }
   ]
 }

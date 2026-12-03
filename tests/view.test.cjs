@@ -3,6 +3,7 @@
 // 2. スマホで、下に出るログが自分の手札を隠さない（ログの高さの分だけページの下に余白を足す）
 // 2b. ログはどこをタップしても消える／2c. カードの詳細は画像をタップすると閉じる
 // 2d. 勝敗が出たら「もう一度」「デッキを選び直す」を出す
+// 2e. 墓地がはみ出しても、どのカードにも届く
 // 3. バトル中は、パワーの内訳（印字・効果・ワザ・ブースト）と合計、印字からの増減をいつも出す
 const H = require('./harness.cjs');
 const { devices, ok } = H;
@@ -113,6 +114,19 @@ async function run(label, viewport, touch){
   await p.click('#btnUndo'); await wait(100);
   ok((await S()).winner===1,'これも「戻す」で戻せる');
   await p.evaluate(()=>{ fxClear(); });
+
+  // ---- 2e. 墓地がはみ出しても、どのカードにも届く（2026-12-03。下のカードを効果で選べなかった）----
+  await setup({grave:['HB01-085','HB01-076','HD02-008','HB01-001','HB01-002','HB01-003','HB01-004','HB01-005']},{});
+  const gv=await p.evaluate(()=>{ const st=document.querySelector('#side-0 .z-grave .strip'), cs=[...st.querySelectorAll('.card')], r=st.getBoundingClientRect();
+    const last=cs[cs.length-1].getBoundingClientRect(); const over=st.scrollWidth>st.clientWidth+1;
+    st.scrollLeft=0; const first=cs[0].getBoundingClientRect();
+    return {over, lastIn: last.right<=r.right+1 && last.left>=r.left-1, firstReach: first.left>=r.left-1}; });
+  ok(!gv.over || (gv.lastIn && gv.firstReach),'墓地がはみ出すときは、ふだんは最後に置いたカードが見え、横に動かせば一番下のカードにも届く '+JSON.stringify(gv));
+  await p.evaluate(()=>{ startPick([state.players[0].grave[0].uid],'試し',()=>{ window.__picked=true; },()=>{},'やめる'); }); await wait(400);
+  await p.locator('#side-0 .z-grave .card.pickable').click();
+  ok(await p.evaluate(()=>window.__picked===true),'効果で選ぶとき、墓地の一番下のカードも押せる');
+  await setup({grave:['HB01-085']},{});
+  ok(await p.evaluate(()=>{ const st=document.querySelector('#side-0 .z-grave .strip'), c=st.querySelector('.card').getBoundingClientRect(), r=st.getBoundingClientRect(); return Math.abs((c.left+c.right)/2-(r.left+r.right)/2)<6; }),'墓地が1枚なら、これまでどおり中央に置く');
 
   // ---- 3. バトル中のパワーの内訳 ----
   // 学合 フラリンテ(HD02-012): このホロビトにブーストを使っているなら +2000。ケサランパサラン(HD02-010) をブーストで使う

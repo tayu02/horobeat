@@ -476,6 +476,11 @@
       "text": "墓地にあるコスト{n}のワザを{m}枚選ぶ",
       "ren": "墓地にあるコスト{n}のワザを{m}枚選び"
     },
+    "select_waza_in_own_grave_color": {
+      "role": "効果",
+      "text": "自分の墓地にあるコスト{n}の{color}のワザを{m}枚選ぶ",
+      "ren": "自分の墓地にあるコスト{n}の{color}のワザを{m}枚選び"
+    },
     "may_return_it_to_hand": {
       "role": "効果",
       "text": "それを手札に戻してもよい"
