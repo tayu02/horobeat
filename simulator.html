@@ -349,6 +349,14 @@ body.replaying #btnPhase, body.replaying #btnUndo, body.replaying #btnFx, body.r
 .ophint span{white-space:nowrap}
 .ophint span+span::before{content:"／";color:#4a3a3a;margin-right:5px}
 .guide{background:linear-gradient(160deg,#241a1a,#1a1414);border:1px solid var(--red2);border-radius:12px;padding:12px;margin-bottom:10px}
+.kaifubox{margin:8px 0 2px;padding:8px;border:1px dashed var(--gold);border-radius:9px;background:rgba(201,164,76,.06)}
+.kaifubox .kftitle{font-weight:700;color:var(--gold);font-size:13px}
+.kaifubox .kftitle span{font-weight:400;color:var(--sub);font-size:11.5px}
+.kaifubox .kfrow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;align-items:center}
+.kaifubox .kfrow select{max-width:100%}
+.kaifubox .kfrule{font-size:12px;line-height:1.6}
+.kaifubox .kfnote{font-size:11px;color:var(--sub);line-height:1.6;margin-top:4px}
+.badge.kfbadge{background:var(--gold);color:#1a1212}
 .guide h2{margin:0 0 8px;font-size:14px;color:var(--gold);letter-spacing:.05em}
 .guide ol{margin:0 0 10px;padding-left:1.3em;font-size:12.5px;line-height:1.85;color:var(--txt)}
 .guide ol b{color:var(--gold)}
@@ -470,6 +478,7 @@ body.replaying #btnPhase, body.replaying #btnUndo, body.replaying #btnFx, body.r
   <div class="hrow playonly">
     <span class="badge dark" id="roundLbl">ラウンド 1</span>
     <span class="badge" id="phaseLbl">準備</span>
+    <span class="badge kfbadge" id="kaifuLbl" hidden title="怪封戦: ①全てのカードは、全ての色を持つものとして扱う ②全てのホロビトは、全ての種族を持っているものとして扱う">怪封戦</span>
     <button id="btnPhase" class="primary">フェイズ送り ▶</button>
     <button id="btnUndo" disabled>戻す</button>
     <button id="btnFx" class="mini">効果: 自動</button>
@@ -522,7 +531,8 @@ body.replaying #btnPhase, body.replaying #btnUndo, body.replaying #btnFx, body.r
     <h2>はじめかた</h2>
     <ol>
       <li>（任意）<b>スタートデッキ</b>（公式の収録カード一覧どおりの50枚）や<b>第一弾のデッキ</b>（赤単・青単・緑単）で遊ぶなら、ここの<b>プルダウン</b>で選びます。自分で組むなら上部の<b>「🔍 カード」</b>で、カードの画像の一覧から −／＋ で入れます（<b>「📋 デッキ」</b>でいまのデッキを確かめられます）。入れなかった枠は<b>未確定カード</b>（灰色）で埋まります。「💾 保存」したデッキもプルダウンから選べます。
-        <div class="starterrow" id="guideStarters"></div></li>
+        <div class="starterrow" id="guideStarters"></div>
+        <div id="kaifuBox"></div></li>
       <li>（任意）<b>相手をAIにする</b>なら、上部の<b>「相手: 人」</b>を押して「AI ふつう」か「AI かんたん」を選びます。AI は「相手のデッキ」で遊びます。</li>
       <li>じゃんけんで<b>先手</b>を決めて、下のボタン（上部の「準備」の欄と同じ）を押します。山札を混ぜて6枚ずつ配ります（準備①②③）。</li>
       <li>両者が<b>「引き直す」か「このまま」</b>を選びます（④）。両者が決めたら、ハート5枚・エナ1枚を置いて（⑤⑥）、自動で<b>召喚フェイズ（先手）</b>に進みます。</li>
@@ -824,9 +834,9 @@ function setWinner(pi, why){
 }
 // 準備①②③: 先手を決め、両者の山札を組み直して混ぜ、6枚ずつ引く
 function prepDeal(first){
-  var fx = state.fxAuto;
+  var fx = state.fxAuto, kf = state.kaifu;
   state = newState(state.players.map(function(P){ return P.decklist; }));
-  state.fxAuto = fx; state.first = first; state.prep = "mull";
+  state.fxAuto = fx; if (kf) state.kaifu = kf; state.first = first; state.prep = "mull";
   [0, 1].forEach(function(pi){ shuffleDeck(pi); drawTo(pi, 6, "hand", true); });
   fxClear();
   fxLog("準備：先手は" + SIDE_NAME[first] + "。①山札を混ぜ、③6枚引いた。④それぞれ「引き直す」か「このまま」を選んでください");
@@ -971,6 +981,7 @@ function ctxOf(card){ var loc = locOf(card) || { zone:"?" }; return { card:card,
 // 色つきの枚数を「確実に数えられる最小」と「未確定の色を含めた最大」で数える。
 // 両者で結論が同じなら確定、割れたらプレイヤーに聞く。
 function colorCount(cards, color){
+  if (kaifu()) return { min:cards.length, max:cards.length };   // 怪封戦: 全てのカードは全ての色を持つ
   var min = 0, max = 0;
   cards.forEach(function(c){
     var d = cardDef(c), col = d ? d.color_mark : "unknown";
@@ -1223,7 +1234,7 @@ var PART_FX = {
           function(){ x.sel = null; fxLog("選ぶ処理は手で行う"); next(); }, "手で処理する");
       }
       if (a.what !== "エナ") return fxManual(a, "select_own", next);
-      var cands = P.ena.filter(function(c){ var d = cardDef(c); return !a.color || (d && d.color_mark === a.color); });
+      var cands = P.ena.filter(function(c){ var d = cardDef(c); return !a.color || hasColor(d, a.color); });
       if (isRemote(x.pi) && cands.length) return olAsk("pick", { what:"エナ", uids:cands.map(function(c){ return c.uid; }), prompt:"あなたのカードの効果：自分の" + (a.color ? a.color + "の" : "") + "エナを" + a.n + "枚選んでください" }, function(r){
         if (r.cancel || !findCard(r.uid)) return stop();
         x.sel = [findCard(r.uid).card]; focusTgt(r.uid); fxLog(nm(x.sel[0]) + " を選んだ"); next(); });
@@ -1372,7 +1383,7 @@ var PART_FX = {
       var cands = P.hand.filter(function(c){
         var d = cardDef(c);
         return c.up && d && d.type === "ホロビト" && typeof d.cost === "number" && d.cost <= a.n &&
-               (!isColor || d.color_mark === a.kind);
+               (!isColor || hasColor(d, a.kind));
       }).map(function(c){ return c.uid; });
       var idx = firstEmptyLine(x.pi);
       if (idx === -1){ fxLog("ホロビトがいないラインがないので、出せない"); return next(); }
@@ -1599,7 +1610,7 @@ var PART_FX = {
       var P = state.players[x.pi];
       var cands = P.ena.filter(function(c){
         var d = cardDef(c);
-        return d && d.type === "ワザ" && typeof d.cost === "number" && d.cost <= a.n && d.color_mark === a.color;
+        return d && d.type === "ワザ" && typeof d.cost === "number" && d.cost <= a.n && hasColor(d, a.color);
       }).map(function(c){ return c.uid; });
       x.sel = null;
       if (!cands.length){ fxLog("自分のエナにコスト" + a.n + "以下の" + a.color + "のワザがないので、選べない"); return next(); }
@@ -1645,7 +1656,7 @@ var PART_FX = {
       var P = state.players[x.pi];
       var cands = P.grave.filter(function(c){
         var d = cardDef(c);
-        return d && d.type === "ワザ" && d.cost === a.n && d.color_mark === a.color;
+        return d && d.type === "ワザ" && d.cost === a.n && hasColor(d, a.color);
       }).map(function(c){ return c.uid; });
       x.sel = null;
       if (!cands.length){ fxLog("自分の墓地にコスト" + a.n + "の" + a.color + "のワザがないので、選べない"); return next(); }
@@ -1796,6 +1807,7 @@ var PART_FX = {
   barrier:                 { how:"表示", why:"印を付ける。バトルに負けたとき、プレイヤーが受けるダメージをその数だけ減らす（ホロビトが受けるダメージは減らない。手引書）", badge:function(a){ return a.n + "バリア"; } },
   kyomei:                  { how:"自動", why:"種族はカード名の下の行（手引書③）。ワザを使ったラインのホロビトの種族が、指定の文字列を含んでいれば満たす（総合ルール 9.9.2「その種族に〇〇を含んでいれば」）。種族が読めていなければ聞く",
     cond:function(x, a){
+      if (kaifu() && x.user) return YES;   // 怪封戦: 全てのホロビトは、全ての種族を持っている
       var u = x.user, ud = u && cardDef(u), fam = ud ? ud.family : "unknown";
       if (u && ud && typeof fam === "string" && fam !== "unknown") return fam.indexOf(a.tribe) >= 0 ? YES : NO;
       return ASK((u ? "このワザを使ったホロビト「" + nm(u) + "」の種族は印字から読めていません（" + fam + "）。" : "このワザを使ったホロビトが分かりません。") +
@@ -2165,9 +2177,14 @@ function fxAfterTurn(uid, wasTurned){
 // 足りなければ「使えない」と出す。トリガーや効果で「コストは支払わない」で出すときのために、払わずに出すこともできる
 function untappedEna(pi){ return state.players[pi].ena.filter(function(c){ return !c.turned; }); }
 function colorOf(c){ var d = cardDef(c); return d ? d.color_mark : "unknown"; }
+// 怪封戦（公式の遊び方。rules_confirmed.md §20）: 特別追加ルール ①全てのカードは、全ての色を持つものとして扱う ②全てのホロビトは、全ての種族を持っているものとして扱う
+function kaifu(){ return !!(state && state.kaifu); }
+// カード（定義）がその色を持つか
+function hasColor(d, col){ return kaifu() ? true : !!(d && d.color_mark === col); }
 // 支払いの色の条件を満たせるか（総合ルール 7.2.2.1）。col: 支払うカードの色 / srcCol: オーバービート元の色（なければ null）
 // 色が読めていないカードは判定しない（true。支払いは手で選ぶ）
 function colorPayable(pi, need, col, srcCol){
+  if (kaifu()) return true;   // 怪封戦: どのエナも全ての色を持つ
   if (!col || col === "unknown" || need <= 0 || srcCol === col) return true;
   return untappedEna(pi).some(function(e){ return colorOf(e) === col; });
 }
@@ -2175,6 +2192,7 @@ function colorPayable(pi, need, col, srcCol){
 function payPlan(pi, need, col, srcCol){
   var free = untappedEna(pi);
   if (need > free.length) return { cant:true };
+  if (kaifu()) return { def:free.slice(0, need), unique: need === free.length, covered:true };   // 怪封戦: 色の条件はない
   if (!col || col === "unknown") return { manual:true };
   if (!colorPayable(pi, need, col, srcCol)) return { cant:true, color:true };
   var same = free.filter(function(e){ return colorOf(e) === col; }), other = free.filter(function(e){ return colorOf(e) !== col; });
@@ -2199,7 +2217,7 @@ function askPay(pi, need, col, srcCol, lead, title, done, stop, confirmUnique){
       if (chosen.length === need) return done(chosen);
       var rest = untappedEna(pi).filter(function(e){ return chosen.indexOf(e) < 0; });
       // 最後の1枚で色の条件を満たせなくならないように、候補を絞る
-      if (col && col !== "unknown" && srcCol !== col && chosen.length === need - 1 && !chosen.some(function(e){ return colorOf(e) === col; }))
+      if (!kaifu() && col && col !== "unknown" && srcCol !== col && chosen.length === need - 1 && !chosen.some(function(e){ return colorOf(e) === col; }))
         rest = rest.filter(function(e){ return colorOf(e) === col; });
       startPick(rest.map(function(e){ return e.uid; }), "支払うエナを選んでください（" + (chosen.length + 1) + " / " + need + " 枚目）",
         function(u){ chosen.push(findCard(u).card); pickOne(); }, stop);
@@ -3587,6 +3605,50 @@ function deckPickHTML(pi, keep){
     opt("e:", "空から組む（登録なし）") +
     '</select>';
 }
+// ---- 怪封戦（依頼者の指示 2026-12-04）: 選んだ番号のカードから、両者に50枚ずつランダムに配り、特別追加ルールで遊ぶ ----
+// 実際のパックの封入率・収録カードの一覧は公表されていない（rules_guess.md B-9）ので、選んだ番号の登録済みのカードから
+// 1枚ずつ同じ確率で選ぶ（同じカードが何枚出てもよい。パックから出たカードでそのまま対戦するため、同名の枚数は絞らない）
+var KAIFU_N = 50, kaifuSel = null;
+function kaifuGroups(){
+  var m = {}; CARD_LIST.forEach(function(d){ var g = String(d.key).split("-")[0]; m[g] = (m[g] || 0) + 1; });
+  var order = ["HB01", "HD01", "HD02", "HD03", "PR"];
+  var gs = Object.keys(m).sort(function(a, b){ var ia = order.indexOf(a), ib = order.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || (a < b ? -1 : 1); });
+  return gs.map(function(g){ return { id:g, n:m[g] }; }).concat([{ id:"ALL", n:CARD_LIST.length }]);
+}
+function kaifuPoolLabel(id){
+  var g = kaifuGroups().filter(function(x){ return x.id === id; })[0], n = g ? g.n : 0;
+  return id === "ALL" ? "登録済みの全カード（" + n + "種）" : "カード番号が " + id + " のカード（" + n + "種）";
+}
+function kaifuDeck(id){
+  var pool = CARD_LIST.filter(function(d){ return id === "ALL" || String(d.key).split("-")[0] === id; }), m = {};
+  if (!pool.length) return m;
+  for (var i = 0; i < KAIFU_N; i++){ var k = pool[Math.floor(Math.random() * pool.length)].key; m[k] = (m[k] || 0) + 1; }
+  return m;
+}
+function kaifuStart(id){
+  var go = function(){
+    snap();
+    var fx = state.fxAuto;
+    state = newState([kaifuDeck(id), kaifuDeck(id)]);
+    state.fxAuto = fx; state.kaifu = { pool:id };
+    clearSaved(); recStop();
+    fxClear();
+    fxLog("怪封戦：" + kaifuPoolLabel(id) + "から、両者に " + KAIFU_N + " 枚ずつランダムに配った。特別追加ルール ①全てのカードは、全ての色を持つものとして扱う ②全てのホロビトは、全ての種族を持っているものとして扱う。先手を決めて始めてください");
+    render();
+  };
+  askConfirm(boardIsEmpty() ? "" : "盤面を消して、怪封戦のデッキを配り直します。よろしいですか？", "配り直す", go);
+}
+function kaifuBoxHTML(){
+  if (ol.on) return "";
+  var sel = kaifuSel || (state.kaifu && state.kaifu.pool) || "HB01";
+  return '<div class="kaifubox"><div class="kftitle">怪封戦<span>（パックから出たカード50枚でそのまま対戦する遊び方）</span></div>' +
+    '<div class="kfrow"><select id="kaifuPool">' + kaifuGroups().map(function(g){
+      return '<option value="' + esc(g.id) + '"' + (g.id === sel ? " selected" : "") + '>' + esc(kaifuPoolLabel(g.id)) + '</option>'; }).join("") + '</select>' +
+    '<button id="btnKaifu" class="primary">両者に50枚ずつランダムに配る</button></div>' +
+    '<div class="kfrule">特別追加ルール<br>①全てのカードは、全ての色を持つものとして扱う。<br>②全てのホロビトは、全ての種族を持っているものとして扱う。</div>' +
+    '<div class="kfnote">※ 実際のパックの封入率や収録カードの一覧は公表されていないため、選んだ番号の登録済みのカードから1枚ずつ同じ確率で選びます（実際のパックとは出かたが違います。同じカードが5枚以上出ることもあります）。' +
+    (state.kaifu ? '<b>いまは怪封戦のデッキです（' + esc(kaifuPoolLabel(state.kaifu.pool)) + '）。</b>' : "") + '</div></div>';
+}
 function deckPickApply(pi, v, keep){
   var kind = v.slice(0, 2), id = v.slice(2), name = "", cards = {}, src = null;
   if (kind === "s:"){ src = starterById(id); if (src) name = "スタートデッキ " + starterLabel(src); }
@@ -3598,6 +3660,7 @@ function deckPickApply(pi, v, keep){
   var go = function(){
     snap();
     var empty = sideIsEmpty(pi);
+    if (state.kaifu){ delete state.kaifu; fxLog("デッキを選んだので、怪封戦の特別追加ルールは外した"); }
     state.players[pi].decklist = cards;
     if (!keep || empty) rebuildPlayer(pi);
     fxClear(); fxLog("「" + name + "」を" + SIDE_NAME[pi] + "のデッキにした（" + libTotal(cards) + " 枚）" + (!keep || empty ? "" : "。盤面には、配るか組み直すと反映されます"));
@@ -4063,6 +4126,8 @@ function render(){
   document.getElementById("guideStarters").innerHTML = [0, 1].map(function(pi){
     return '<span class="who ' + (pi === 0 ? "me" : "opp") + '">' + SIDE_NAME[pi] + '</span>' + deckPickHTML(pi, false);
   }).join('<span style="flex-basis:100%;height:0"></span>');
+  document.getElementById("kaifuBox").innerHTML = kaifuBoxHTML();
+  document.getElementById("kaifuLbl").hidden = !kaifu();
   motionAfter();
   save();
   aiKick();
@@ -5449,7 +5514,7 @@ function detailHTML(c){
            '<div class="pr">実体ID: ' + esc(c.uid) + '</div></div>';
   }
   var h = '<div class="cdetail">';
-  h += '<div class="row"><span><b>' + esc(d.type) + '</b></span><span>色 <b>' + fmt(d.color_mark) + '</b></span>' +
+  h += '<div class="row"><span><b>' + esc(d.type) + '</b></span><span>色 <b>' + fmt(d.color_mark) + '</b>' + (kaifu() ? '（怪封戦: 全ての色として扱う）' : '') + '</span>' +
        '<span>コスト <b>' + fmt(d.cost) + '</b></span>' +
        (d.type !== "ワザ" ? '<span>パワー <b>' + fmt(d.power) + '</b></span>' : "") +
        (d.family !== null ? '<span>' + fmt(d.family) + '</span>' : "") + '</div>';
@@ -5779,6 +5844,12 @@ function setAi(lv){
   fxClear(); fxLog(ui.ai ? "相手を AI（" + AI_LEVELS[ui.ai] + "）にした。AI は相手の番に自動で動きます（ルールが未確定のことは、AI の番でもあなたに聞きます）" : "相手を人に戻した（相手の側も自分で動かします）");
   render();
 }
+document.addEventListener("click", function(e){
+  if (!e.target.closest("#btnKaifu")) return;
+  var sel = document.getElementById("kaifuPool");
+  kaifuStart(sel ? sel.value : "HB01");
+});
+document.addEventListener("change", function(e){ if (e.target && e.target.id === "kaifuPool") kaifuSel = e.target.value; });
 document.getElementById("btnFx").addEventListener("click", function(){ snap(); state.fxAuto = !fxOn(); picking = null; fxClear(); render(); });
 document.getElementById("pickCancel").addEventListener("click", function(){ var p = picking; picking = null; render(); if (p) p.cancel(); });
 // ログは、「戻す」以外のどこをタップしても閉じる（依頼者の指示 2026-11-23「ログもどこをタップしても消えるようにして欲しい」）
