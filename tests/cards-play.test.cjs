@@ -974,6 +974,80 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(s.players[0].grave.some(c=>c.key==='HB01-085'),'HD03-017: バトルが終わったら、使ったワザは墓地へ（公式サイトのよくある質問）');
   ok((await badges(0,0)).includes('ダブルダメージ'),'HD03-017: ダブルダメージの印');
 
+  // ===== スタートデッキ 八十雲（青）の新規カード（2026-12-04 受領）=====
+  // HD03-003 やそ邪: 出たとき、自分のホロビトを1体選び、1ダメージを与える
+  // HD03-002 配管工アゲルとクラゲ火: ダウンしたとき、カードを1枚引く（やそ邪のダメージでダウンさせる）
+  await setup({hand:['HD03-003'], line:[['HD03-002']]});
+  await moveTo(await inZone(0,'hand','HD03-003'),'line',1);
+  pk=await picks(); s=await S();
+  ok(pk.length===2 && pk.includes(s.players[0].line[0][0].uid) && pk.includes(s.players[0].line[1][0].uid),'HD03-003: 出たとき、自分のホロビト（やそ邪自身も含む）を選ばせる');
+  await tap(s.players[0].line[0][0].uid);
+  s=await S();
+  ok(s.players[0].line[0][0].turned && (await log()).includes('「やそ邪」の効果で'),'HD03-003: 選んだホロビトに1ダメージ → ダウン');
+  ok(s.players[0].deck.length===9 && s.players[0].hand.length===1,'HD03-002: ダウンしたとき、カードを1枚引く');
+  // ダウンしているホロビトに与えると破壊される
+  await setup({hand:['HD03-003'], line:[[{k:'HB01-001',turned:true}]]});
+  await moveTo(await inZone(0,'hand','HD03-003'),'line',1);
+  await tap(await top(0,0));
+  ok((await S()).players[0].grave.some(c=>c.key==='HB01-001'),'HD03-003: ダウンしているホロビトに与えると破壊される');
+
+  // HD03-007 闇蜘蛛隊 武牙奪: 出たとき、自分のギャングのホロビトを1体選び、1ダメージを与えてもよい。そうしたなら、カードを2枚引く
+  // 「ギャングのホロビト」が何を指すかは決まっていない（A-25）ので、自分のホロビトをすべて候補にし、種族を示して選ばせる
+  await setup({hand:['HD03-007'], line:[['HD03-002'],['HB01-001']]});
+  await moveTo(await inZone(0,'hand','HD03-007'),'line',2);
+  pk=await picks(); s=await S();
+  const pm=await p.evaluate(()=>document.getElementById('pickmsg').textContent);
+  ok(pk.length===3 && pm.includes('ギャングのホロビト') && pm.includes('ウラロジ・ギャング') && pm.includes('ライガ・ファミリー'),'HD03-007: 自分のホロビトをすべて候補にし、「ギャングのホロビト」が決まっていないことと種族を示す '+JSON.stringify(pm));
+  await tap(s.players[0].line[0][0].uid);
+  ok((await opts()).some(t=>t==='与える'),'HD03-007: 「与えてもよい」なので、与えるか聞く');
+  await choose('与える');
+  s=await S();
+  ok(s.players[0].line[0][0].turned && s.players[0].deck.length===7,'HD03-007: 与えたら2枚引く（ダウンした 配管工アゲルとクラゲ火 の1枚と合わせて3枚）');
+  await setup({hand:['HD03-007'], line:[['HD03-002']]});
+  await moveTo(await inZone(0,'hand','HD03-007'),'line',1);
+  await tap(await top(0,0)); await choose('与えない');
+  s=await S();
+  ok(!s.players[0].line[0][0].turned && s.players[0].deck.length===10,'HD03-007: 与えなければ、引かない');
+
+  // HD03-011 盟撃！ ヤソ: 出たとき、自分のギャングのホロビトを1体選び、1ダメージを与えてもよい。そうしたなら、自分の青のエナを1枚選び、未使用にする
+  await setup({hand:['HD03-011'], line:[['HB01-001']], ena:[{k:'HB01-074',turned:true},{k:'HD01-001',turned:true}]});
+  await moveTo(await inZone(0,'hand','HD03-011'),'line',1);
+  await tap(await top(0,0)); await choose('与える');
+  pk=await picks(); s=await S();
+  ok(pk.length===1 && pk[0]===s.players[0].ena[0].uid,'HD03-011: 与えたら、自分の青のエナだけを候補に出す');
+  await tap(pk[0]);
+  s=await S();
+  ok(!s.players[0].ena[0].turned && s.players[0].ena[1].turned,'HD03-011: 選んだ青のエナを未使用にする');
+
+  // HD03-012 濡合 クラアゲル: ダウンしたとき、手札からワザを1枚選び、捨ててもよい。そうしたなら、自分の青のエナを2枚選び、未使用にする
+  await setup({line:[['HD03-012']], hand:['HB01-076','HD01-001'], ena:[{k:'HB01-074',turned:true},{k:'HB01-074',turned:true},{k:'HD01-001',turned:true}]});
+  await tap(await top(0,0)); await fxbtn('ダウンしたとき');
+  pk=await picks(); s=await S();
+  ok(pk.length===1 && pk[0]===s.players[0].hand[0].uid,'HD03-012: 手札のワザだけを候補に出す（コストの指定はない）');
+  await tap(pk[0]);
+  pk=await picks(); s=await S();
+  ok(s.players[0].grave.some(c=>c.key==='HB01-076') && pk.length===2,'HD03-012: 捨てたら、自分の青のエナを選ばせる（青だけ）');
+  await tap(pk[0]); pk=await picks(); await tap(pk[0]);
+  s=await S();
+  ok(s.players[0].ena.filter(c=>c.key==='HB01-074').every(c=>!c.turned) && s.players[0].ena.find(c=>c.key==='HD01-001').turned,'HD03-012: 青のエナ2枚を未使用にする');
+  await close();
+
+  // HD03-010 忍蛇ツチノコちゃん: 破壊されたとき、このカードを墓地に置くかわりに自分のエナゾーンに使用済みで置く
+  await setup({line:[[{k:'HD03-010',turned:true}]], heart:H5},{line:[['HB01-033']], heart:H5});
+  await battle();
+  s=await S();
+  ok(s.players[0].ena.some(c=>c.key==='HD03-010' && c.turned) && !s.players[0].grave.some(c=>c.key==='HD03-010'),'HD03-010: ダウン中に負けて破壊されると、墓地ではなくエナに使用済みで置く');
+
+  // HD03-014 怨ステージ！ ガシャ&鬼灯: エナ詠み⑦ … バトルが始まったとき、山札の一番上のカードをエナゾーンに未使用で置く
+  await setup({line:[['HD03-014']], ena:[B(),B(),B(),B(),B(),B(),B()], heart:H5},{line:[['HB01-001']], heart:H5});
+  ok((await badges(0,0)).includes('エナ詠み'),'HD03-014: 青のエナが7枚 → エナ詠みの印');
+  await battle();
+  s=await S();
+  ok(s.players[0].ena.length===8 && !s.players[0].ena[7].turned && (await log()).includes('エナに未使用（縦向き）で置いた'),'HD03-014: バトルが始まったとき、山札の一番上をエナに未使用で置く');
+  await setup({line:[['HD03-014']], ena:[B(),B(),B(),B(),B(),B()], heart:H5},{line:[['HB01-001']], heart:H5});
+  await battle();
+  ok((await S()).players[0].ena.length===6,'HD03-014: 青のエナが6枚なら、エナ詠みを満たさず置かない');
+
   // HB01-099 滅獣 ガシャドクロ: バトルが終わったとき、エナを全て未使用にし、その後4枚選んで使用済みにする
   await setup({line:[['HB01-099']], ena:[{k:B(),turned:true},{k:B(),turned:true},{k:B(),turned:true},{k:B(),turned:true},{k:B(),turned:true},{k:B(),turned:true}]});
   await tap(await top(0,0)); await fxbtn('バトルが終わったとき');

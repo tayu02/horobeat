@@ -2823,5 +2823,197 @@
         "sep": "\n"
       }
     }
+  ],
+  "HD03-002": [
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "downed"
+      },
+      "effects": [
+        {
+          "part": "draw",
+          "args": {
+            "n": 1
+          }
+        }
+      ]
+    }
+  ],
+  "HD03-003": [
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "entered"
+      },
+      "effects": [
+        {
+          "part": "select_own",
+          "args": {
+            "what": "ホロビト",
+            "n": 1,
+            "unit": "体"
+          }
+        },
+        {
+          "part": "damage_to_selected",
+          "args": {
+            "n": 1
+          }
+        }
+      ]
+    }
+  ],
+  "HD03-007": [
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "entered"
+      },
+      "effects": [
+        {
+          "part": "select_own",
+          "args": {
+            "what": "ギャングのホロビト",
+            "n": 1,
+            "unit": "体"
+          }
+        },
+        {
+          "part": "may_damage_selected",
+          "args": {
+            "n": 1
+          },
+          "then": "。"
+        },
+        {
+          "part": "draw",
+          "args": {
+            "n": 2
+          },
+          "if": [
+            "did_so"
+          ]
+        }
+      ]
+    }
+  ],
+  "HD03-014": [
+    {
+      "keyword": "double_damage"
+    },
+    {
+      "keyword": {
+        "part": "ena_yomi",
+        "args": {
+          "n": 7,
+          "color": "青",
+          "subject": "このホロビト"
+        }
+      },
+      "sub": [
+        {
+          "trigger": {
+            "subject": "this_holobito_battle",
+            "event": "started"
+          },
+          "effects": [
+            "deck_top_to_ena_unused"
+          ]
+        }
+      ]
+    }
+  ],
+  "HD03-010": [
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "destroyed"
+      },
+      "effects": [
+        "instead_of_grave_to_ena_used"
+      ]
+    }
+  ],
+  "HD03-011": [
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "entered"
+      },
+      "effects": [
+        {
+          "part": "select_own",
+          "args": {
+            "what": "ギャングのホロビト",
+            "n": 1,
+            "unit": "体"
+          }
+        },
+        {
+          "part": "may_damage_selected",
+          "args": {
+            "n": 1
+          },
+          "then": "。"
+        },
+        {
+          "part": "select_own",
+          "args": {
+            "color": "青",
+            "what": "エナ",
+            "n": 1,
+            "unit": "枚"
+          },
+          "if": [
+            "did_so"
+          ]
+        },
+        {
+          "part": "make_unused",
+          "if": [
+            "did_so"
+          ]
+        }
+      ]
+    }
+  ],
+  "HD03-012": [
+    {
+      "keyword": "double_damage"
+    },
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "downed"
+      },
+      "effects": [
+        {
+          "part": "may_discard_any_waza_from_hand",
+          "args": {
+            "n": 1
+          },
+          "then": "。"
+        },
+        {
+          "part": "select_own",
+          "args": {
+            "color": "青",
+            "what": "エナ",
+            "n": 2,
+            "unit": "枚"
+          },
+          "if": [
+            "did_so"
+          ]
+        },
+        {
+          "part": "make_unused",
+          "if": [
+            "did_so"
+          ]
+        }
+      ]
+    }
   ]
 }

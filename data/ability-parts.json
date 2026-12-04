@@ -554,6 +554,26 @@
     "note_also_without_front": {
       "role": "補足",
       "text": "（正面に相手のホロビトがいない場合も発動する）"
+    },
+    "damage_to_selected": {
+      "role": "効果",
+      "text": "{n}ダメージを与える"
+    },
+    "may_damage_selected": {
+      "role": "効果",
+      "text": "{n}ダメージを与えてもよい"
+    },
+    "deck_top_to_ena_unused": {
+      "role": "効果",
+      "text": "山札の一番上のカードをエナゾーンに未使用で置く"
+    },
+    "instead_of_grave_to_ena_used": {
+      "role": "効果",
+      "text": "このカードを墓地に置くかわりに自分のエナゾーンに使用済みで置く"
+    },
+    "may_discard_any_waza_from_hand": {
+      "role": "効果",
+      "text": "手札からワザを{n}枚選び、捨ててもよい"
     }
   }
 }
