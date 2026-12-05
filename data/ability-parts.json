@@ -574,6 +574,22 @@
     "may_discard_any_waza_from_hand": {
       "role": "効果",
       "text": "手札からワザを{n}枚選び、捨ててもよい"
+    },
+    "own_holobito_destroyed_this_round": {
+      "role": "効果条件",
+      "text": "このラウンド中に自分のホロビトが破壊されている"
+    },
+    "this_card_to_ena_used": {
+      "role": "効果",
+      "text": "このカードを自分のエナゾーンに使用済みで置く"
+    },
+    "may_return_selected_to_hand": {
+      "role": "効果",
+      "text": "手札に戻してもよい"
+    },
+    "hand_card_to_ena_used": {
+      "role": "効果",
+      "text": "手札からカードを{n}枚選び、自分のエナゾーンに使用済みで置く"
     }
   }
 }

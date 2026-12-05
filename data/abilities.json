@@ -3015,5 +3015,98 @@
         }
       ]
     }
+  ],
+  "HD03-013": [
+    {
+      "keyword": {
+        "part": "kyomei",
+        "args": {
+          "tribe": "スパイダー"
+        }
+      },
+      "sub": [
+        {
+          "trigger": {
+            "subject": "this_battle",
+            "event": "ended"
+          },
+          "conditions": [
+            "own_holobito_destroyed_this_round"
+          ],
+          "effects": [
+            "this_card_to_ena_used"
+          ]
+        }
+      ]
+    }
+  ],
+  "HD03-016": [
+    {
+      "trigger": {
+        "subject": "this_waza",
+        "particle": "を",
+        "event": "used"
+      },
+      "effects": [
+        {
+          "part": "select_own",
+          "args": {
+            "what": "エナ",
+            "n": 1,
+            "unit": "枚"
+          }
+        },
+        {
+          "part": "may_return_selected_to_hand",
+          "then": "。"
+        },
+        {
+          "part": "hand_card_to_ena_used",
+          "args": {
+            "n": 1
+          },
+          "if": [
+            "did_so"
+          ]
+        }
+      ]
+    }
+  ],
+  "HD03-009": [
+    {
+      "keyword": {
+        "part": "ena_yomi",
+        "args": {
+          "n": 3,
+          "color": "青",
+          "subject": "このワザ"
+        }
+      },
+      "sub": [
+        {
+          "trigger": {
+            "subject": "this_battle",
+            "event": "ended"
+          },
+          "effects": [
+            {
+              "part": "select_own",
+              "args": {
+                "what": "エナ",
+                "n": 2,
+                "unit": "枚"
+              },
+              "then": "。"
+            },
+            {
+              "part": "make_unused",
+              "args": {
+                "target": "それ"
+              }
+            }
+          ]
+        }
+      ]
+    }
   ]
 }

@@ -1048,6 +1048,67 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await battle();
   ok((await S()).players[0].ena.length===6,'HD03-014: 青のエナが6枚なら、エナ詠みを満たさず置かない');
 
+  // ===== スタートデッキ 八十雲（青）の新規ワザ（2026-12-05 受領）=====
+  // バトルでワザを使う（支払いの確認と、そのあとのパスは進める）
+  const useW=async name=>{
+    await choose(name);
+    for(let i=0;i<4 && (await opts()).some(t=>t.includes('支払')||t.includes('払う'));i++) await choose((await opts()).find(t=>t.includes('支払')||t.includes('払う')));
+  };
+  const passAll=async()=>{ for(let i=0;i<4 && (await opts()).some(t=>t.startsWith('パス'));i++) await choose((await opts()).find(t=>t.startsWith('パス'))); };
+  // HD03-008 呪わば地獄まで: 能力なし。ワザのパワー +5000
+  await setup({hand:['HD03-008'], line:[['HD03-002']], ena:[B(),B()], heart:H5},{line:[['HB01-033']], heart:H5});
+  await battle(); await useW('呪わば地獄まで'); await passAll();
+  ok((await log()).includes('自分 7000'),'HD03-008: 能力はなく、ワザのパワー +5000 だけを足す（2000 → 7000）');
+
+  // HD03-013 四肢身中の蜘蛛: 共鳴：スパイダー … このバトルが終わったとき、このラウンド中に自分のホロビトが破壊されているなら、このカードを自分のエナに使用済みで置く
+  await setup({hand:['HD03-013'], line:[['HD03-003']], ena:[B()], heart:H5},{line:[['HB01-001']], heart:H5});
+  await p.evaluate(()=>{ state.lostThisRound={r:state.round,p:[true,false]}; });
+  await battle(); await useW('四肢身中の蜘蛛'); await passAll(); await settle();
+  s=await S();
+  ok(s.players[0].ena.some(c=>c.key==='HD03-013' && c.turned) && !s.players[0].grave.some(c=>c.key==='HD03-013'),
+     'HD03-013: スパイダーが使い、このラウンドに自分のホロビトが破壊されていれば、バトルが終わったときエナに使用済みで置く（墓地へは行かない）');
+  await setup({hand:['HD03-013'], line:[['HD03-003']], ena:[B()], heart:H5},{line:[['HB01-001']], heart:H5});
+  await battle(); await useW('四肢身中の蜘蛛'); await passAll(); await settle();
+  s=await S();
+  ok(s.players[0].grave.some(c=>c.key==='HD03-013') && !s.players[0].ena.some(c=>c.key==='HD03-013'),'HD03-013: このラウンドに自分のホロビトが破壊されていなければ、いつもどおり墓地へ');
+  await setup({hand:['HD03-013'], line:[['HD03-002']], ena:[B()], heart:H5},{line:[['HB01-001']], heart:H5});
+  await p.evaluate(()=>{ state.lostThisRound={r:state.round,p:[true,false]}; });
+  await battle(); await useW('四肢身中の蜘蛛'); await passAll(); await settle();
+  ok((await S()).players[0].grave.some(c=>c.key==='HD03-013'),'HD03-013: スパイダーでないホロビト（ウラロジ・ギャング）が使うと共鳴しないので、墓地へ');
+  // 破壊を覚える: やそ邪のダメージでダウン中の自分のホロビトを破壊すると、このラウンドに破壊されたと記録される
+  await setup({hand:['HD03-003'], line:[[{k:'HB01-001',turned:true}]]});
+  await moveTo(await inZone(0,'hand','HD03-003'),'line',1);
+  await tap(await top(0,0));
+  ok(await p.evaluate(()=>state.lostThisRound && state.lostThisRound.r===state.round && state.lostThisRound.p[0]===true && state.lostThisRound.p[1]===false),
+     'HD03-013 のために、このラウンドに自分のホロビトが破壊されたことを覚える');
+
+  // HD03-016 透骨トリック 360: 使ったとき、自分のエナを1枚選び、手札に戻してもよい。そうしたなら、手札からカードを1枚選び、自分のエナに使用済みで置く
+  await setup({hand:['HD03-016','HD02-008'], line:[['HD03-002']], ena:[B(),B()], heart:H5},{line:[['HB01-033']], heart:H5});
+  await battle(); await useW('透骨トリック');
+  pk=await picks(); s=await S();
+  ok(pk.length===2 && s.players[0].ena.every(c=>pk.includes(c.uid)),'HD03-016: 使ったとき、自分のエナを選ばせる');
+  await tap(pk[0]);
+  ok((await opts()).some(t=>t==='手札に戻す'),'HD03-016: 「戻してもよい」なので、戻すか聞く');
+  await choose('手札に戻す');
+  pk=await picks(); s=await S();
+  const hk=s.players[0].hand.map(c=>c.key).sort().join();
+  ok(hk==='HB01-074,HD02-008' && pk.length===2,'HD03-016: 戻したエナが手札に入り、手札からカードを選ばせる '+hk);
+  const h8=s.players[0].hand.find(c=>c.key==='HD02-008').uid;
+  await tap(h8);
+  s=await S();
+  ok(s.players[0].ena.some(c=>c.key==='HD02-008' && c.turned) && s.players[0].ena.length===2 && s.players[0].hand.map(c=>c.key).join()==='HB01-074','HD03-016: 選んだ手札をエナに使用済みで置く');
+  await passAll(); await settle();
+
+  // HD03-009 儂が鯛を釣る: エナ詠み③（青）… このバトルが終わったとき、自分のエナを2枚選ぶ。それを未使用にする
+  await setup({hand:['HD03-009'], line:[['HD03-002']], ena:[B(),B(),B()], heart:H5},{line:[['HB01-001']], heart:H5});
+  await battle(); await useW('儂が鯛を釣る'); await passAll(); await settle();
+  pk=await picks(); s=await S();
+  ok(pk.length===3 && s.players[0].ena.filter(c=>c.turned).length===2,'HD03-009: 青のエナが3枚あり、バトルが終わったとき、自分のエナを選ばせる（使ったワザの「このバトルが終わったとき」も発動する）');
+  const tk=s.players[0].ena.filter(c=>c.turned).map(c=>c.uid);
+  await tap(tk[0]); await tap(tk[1]); await settle();
+  s=await S();
+  ok(s.players[0].ena.every(c=>!c.turned) && s.players[0].grave.some(c=>c.key==='HD03-009'),'HD03-009: 選んだ2枚を未使用にし、そのあとワザは墓地へ');
+
   // HB01-099 滅獣 ガシャドクロ: バトルが終わったとき、エナを全て未使用にし、その後4枚選んで使用済みにする
   await setup({line:[['HB01-099']], ena:[{k:B(),turned:true},{k:B(),turned:true},{k:B(),turned:true},{k:B(),turned:true},{k:B(),turned:true},{k:B(),turned:true}]});
   await tap(await top(0,0)); await fxbtn('バトルが終わったとき');
