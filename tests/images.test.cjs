@@ -12,7 +12,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const open=async key=>{ await p.evaluate(k=>{ const c={uid:'IMG-'+k,owner:0,key:k,up:true,turned:false,note:''}; state.players[0].hand.push(c); render(); openCardSheet(c.uid); },key); await wait(600); };
   await open('HD01-010');
   const img=await p.evaluate(()=>{ const i=document.querySelector('#sheet img.cimg'); return i?{src:i.getAttribute('src'),w:i.naturalWidth,h:i.naturalHeight,shown:i.getBoundingClientRect().width,alt:i.alt}:null; });
-  ok(img && img.src==='images/cards/HD01-010.webp' && img.w===480,'HD01-010: メニューにカード画像が出る（480px の WebP を読み込めている）'+JSON.stringify(img));
+  ok(img && img.src==='images/cards/HD01/HD01-010.webp' && img.w===480,'HD01-010: メニューにカード画像が出る（480px の WebP を読み込めている）'+JSON.stringify(img));
   ok(img && img.alt==='ウキウキ学生 アカナー','画像の alt にカード名');
   ok(img && img.shown>200 && img.shown<=340,'表示幅が画面に収まる（'+(img&&Math.round(img.shown))+'px）');
   const order=await p.evaluate(()=>{ const s=document.getElementById('sheet'); const a=s.querySelector('.cimgwrap'), d=s.querySelector('.cdetail'); return a && d && (a.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING) ? 'img-before-text':'other'; });
@@ -29,6 +29,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(await p.evaluate(()=>!!document.querySelector('#sheet img.cimg')),'同名でも番号が違う HD02-001 には画像が出る');
   await p.evaluate(()=>closeSheet());
   // 画像ファイルが無い（手元に無い）ときは枠ごと消えて、エラーにならない
+  ok(await p.evaluate(()=>Object.keys(CARD_IMAGES).length>0 && Object.keys(CARD_IMAGES).every(k=>CARD_IMAGES[k]==='images/cards/'+k.split('-')[0]+'/'+k+'.webp')),
+     'カードの画像は弾ごとのフォルダ（images/cards/HB01/・HB02/・HD01/・PR/ など）に分けて置く（依頼者の指示 2026-12-07）');
   await p.evaluate(()=>{ CARD_IMAGES['HD01-001']='images/cards/__missing__.webp'; });
   await open('HD01-001');
   ok(await p.evaluate(()=>!document.querySelector('#sheet .cimgwrap')),'画像が読み込めないときは枠ごと消える');

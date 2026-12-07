@@ -422,7 +422,7 @@ async function run(label, viewport, touch){
   let hd=await head();
   ok(hd.length===2 && hd[0].cid===top(s,0,0).uid && hd[1].cid===top(s,1,0).uid && hd[0].t.includes('自分') && hd[0].t.includes('雷獣 レオ') && hd[1].t.includes('相手') && hd[1].t.includes('すやすやジャンボ'),
     'ワザの手番の画面に、バトルしている両者のカードを並べて出す（自分・相手） '+JSON.stringify(hd.map(h=>h.t)));
-  ok(await p.evaluate(u=>picHTML(findCard(u).card,'','').includes('images/cards/HB01-001.webp'),top(s,0,0).uid),'カードの画像は images/cards/<番号>.webp を使う（画像がなければ名前とパワーを文字で出す）');
+  ok(await p.evaluate(u=>picHTML(findCard(u).card,'','').includes('images/cards/HB01/HB01-001.webp'),top(s,0,0).uid),'カードの画像は images/cards/<弾>/<番号>.webp を使う（画像がなければ名前とパワーを文字で出す）');
   ok(await p.evaluate(([a,b])=>[a,b].every(u=>{ const e=document.querySelector('.card[data-cid="'+u+'"]'); return e && e.classList.contains('fx-bat') && e.querySelector('.fxtag').textContent==='バトル'; }),[top(s,0,0).uid,top(s,1,0).uid]),
     '盤面でも、バトルしている2枚に太い枠と「バトル」の札を付ける');
   await choose0('パス');
