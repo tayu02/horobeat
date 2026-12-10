@@ -19,7 +19,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(order==='img-before-text','画像は印字の文字情報の上に出る');
   await p.evaluate(()=>closeSheet());
   // 2026-11-19 に 合術 うつし身の撃 の鮮明な画像（HB01-094）を受領し、保留のカードはなくなった
-  ok(Object.keys(require('../data/card-images.json').pending).length===0,'画像を保留しているカードは1枚もない');
+  const pend=require('../data/card-images.json').pending;
+  ok(Object.keys(pend).every(k=>/^UNKNOWN-/.test(k) && pend[k]),'画像を保留しているのは、番号の分からない仮登録のカード（UNKNOWN-…）だけで、理由が書いてある '+JSON.stringify(Object.keys(pend)));
+  ok(await p.evaluate(()=>{ const d=CARDS['UNKNOWN-sd03-a']; return d && d.name==='名前不明（青・コスト2・3000）'; }),'名前が読めていない仮登録のカードは、画面では色・コスト・パワーで見分けられる名前にする');
   for(const k of ['HB01-094','HB01-034','HB01-049']){
     await open(k);
     ok(await p.evaluate(()=>!!document.querySelector('#sheet img.cimg')),k+' は本物のカード画像を受領したので、画像が出る');

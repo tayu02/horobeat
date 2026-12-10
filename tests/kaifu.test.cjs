@@ -36,6 +36,7 @@ async function run(label, viewport, touch){
   ok((await p.textContent('.kaifubox')).includes('①全てのカードは、全ての色を持つものとして扱う') && (await p.textContent('.kaifubox')).includes('封入率'),
      '特別追加ルールと、実際のパックとは出かたが違うことを示す');
   ok(!(await p.isVisible('#kaifuLbl')),'怪封戦でないときは、上部に「怪封戦」の印を出さない');
+  ok(await p.evaluate(()=>!kaifuGroups().some(g=>/UNKNOWN/.test(g.id)) && !Object.keys(kaifuDeck('ALL')).some(k=>/^UNKNOWN-/.test(k))),'番号の分からない仮登録のカード（UNKNOWN-…）は、怪封戦の番号の候補にも、配るカードにも入れない');
 
   // ---- 2. 配る（盤面が空なので確かめない）----
   await p.click('#btnKaifu'); await wait(150);

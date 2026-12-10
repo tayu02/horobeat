@@ -854,6 +854,7 @@ python3 tools/crop-card.py IN.jpg OUT.png --box 244,116,624,848 # 手動指定
 | 日付 | 内容 |
 |---|---|
 | 2026-11-23 | §2-5: スタートデッキのボタン（タブ）を外し、デッキはプルダウンだけで選ぶようにした（「空から組む」もプルダウンへ。依頼者の指示） |
+| 2026-12-10 | スタートデッキ 八十雲（HB-SD03）を追加。収録一覧でしか見ていない5種類は仮の key（UNKNOWN-sd03-a〜e）で登録し、画像は保留（pending）。名前が unknown のカードは、画面では「名前不明（色・コスト・パワー）」と出す（データは unknown のまま）。怪封戦では仮登録のカードを配らない。スタートデッキの検査は、名前が unknown のカードを同名として数えない |
 | 2026-12-07 | §2-3: カード画像を弾ごとのフォルダ（images/cards/<弾>/）に分けた。受け取った元の画像も images/originals/<弾>/ に残し、台帳に記録する |
 | 2026-12-05 | HD03 のワザ4枚の登録で部品を追加: `own_holobito_destroyed_this_round`（破壊のたびに `state.lostThisRound` にラウンドとプレイヤーを記録）・`this_card_to_ena_used`・`may_return_selected_to_hand`・`hand_card_to_ena_used`。バトルが終わったとき（6.3.2.12）に、このバトルで使われてまだワザゾーンにあるワザの「このバトルが終わったとき」も発動するようにした（それまでは石の上にも三念 HB01-075 もカードのメニューから手で動かすだけだった。根拠は公式サイトのよくある質問 25） |
 | 2026-12-04 | HD03 の7枚の登録で部品を追加: `damage_to_selected`・`may_damage_selected`（選んだホロビトにダメージ。ダメージの処理は `effectDamage` に集めた）・`deck_top_to_ena_unused`・`instead_of_grave_to_ena_used`・`may_discard_any_waza_from_hand`。「自分の〇〇のホロビトを選ぶ」は、A-25 のとおり決めつけず、自分のホロビトをすべて候補にして種族を示す |

@@ -13,7 +13,8 @@ async function run(label, viewport, touch){
   const count=(deck)=>{ const m={}; deck.forEach(c=>m[c.key]=(m[c.key]||0)+1); return m; };
   const same=(m,sd)=>sd.cards.every(c=>m[c.key]===c.count) && Object.keys(m).length===sd.cards.length;
 
-  ok(await p.evaluate(()=>STARTERS.length)===2,'スタートデッキ2種が埋め込まれている');
+  ok(await p.evaluate(()=>STARTERS.length)===3,'スタートデッキ3種（レオジン・不死火翔・八十雲）が埋め込まれている');
+  ok(await p.evaluate(()=>{ const d=STARTERS.find(x=>x.id==='HB-SD03'); return d && d.cards.reduce((a,c)=>a+c.count,0)===50 && d.cards.every(c=>CARDS[c.key]); }),'スタートデッキ 八十雲（HB-SD03）は50枚で、どのカードも登録されている（番号の分からない5種類は仮登録）');
   // はじめかたのプルダウン（盤面が空なので確かめずに読み込む）。2026-11-23 からボタンは出さず、プルダウンだけ（依頼者の指示）
   ok(!(await p.$('#guideStarters button')) && !(await p.$('#viewDeck .dktabs')),'スタートデッキはボタンとして外に出さない（プルダウンの中だけ）');
   await p.selectOption('#guideStarters select.dkpick[data-pi="0"]','s:HB-SD01'); await wait(80);

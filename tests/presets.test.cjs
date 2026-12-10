@@ -20,7 +20,7 @@ async function run(label, viewport, touch){
   // ---- 「はじめかた」のプルダウン（盤面が空なので、確かめずに山札まで組む）----
   const gsel=pi=>`#guideStarters select.dkpick[data-pi="${pi}"]`;
   const groups=await p.evaluate(s=>[...document.querySelectorAll(s+' optgroup')].map(g=>g.label+':'+[...g.querySelectorAll('option')].map(o=>o.textContent).join('/')),gsel(0));
-  ok(groups[0]==='スタートデッキ（公式）:スタートデッキ レオジン（赤）/スタートデッキ 不死火翔（緑）' && groups[1]==='第一弾のデッキ:赤単(第一弾)/青単(第一弾)/緑単(第一弾)',
+  ok(groups[0]==='スタートデッキ（公式）:スタートデッキ レオジン（赤）/スタートデッキ 不死火翔（緑）/スタートデッキ 八十雲（青）' && groups[1]==='第一弾のデッキ:赤単(第一弾)/青単(第一弾)/緑単(第一弾)',
      'はじめかたのプルダウンに、スタートデッキ（公式）と第一弾のデッキが並ぶ '+JSON.stringify(groups));
   await p.selectOption(gsel(0),'p:P01-RED'); await wait(80);
   await p.selectOption(gsel(1),'p:P01-BLUE'); await wait(80);

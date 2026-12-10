@@ -6851,6 +6851,187 @@
         "フレーバーの小さな字は告知画像の解像度が低く、字形と文脈から読んだ（確度は中）。特に「漂う」「詠み」",
         "左辺は +3000 のみ。丸数字の印字はない"
       ]
+    },
+    {
+      "key": "UNKNOWN-sd03-a",
+      "id": "unknown",
+      "type": "ホロビト",
+      "name": "unknown",
+      "name_ruby": "unknown",
+      "color_mark": "青",
+      "cost": 2,
+      "power": 3000,
+      "family": "unknown",
+      "left_edge": {
+        "modifier": "+2000",
+        "cost": "unknown"
+      },
+      "abilities": "unknown",
+      "flavor": "unknown",
+      "trigger": {
+        "icon": "unknown",
+        "keyword": "unknown",
+        "text": "unknown"
+      },
+      "printings": [
+        {
+          "rarity_mark": "unknown",
+          "illustrator": "unknown",
+          "frame": "通常",
+          "source": "スタートデッキ 八十雲 収録カード一覧画像（依頼者経由、受領 2026-12-08）",
+          "source_date": "unknown",
+          "legibility": "partial"
+        }
+      ],
+      "notes": [
+        "収録カード一覧画像（1段目の4〜6枚目・3枚）でだけ見たカード。一覧のカードは約124×172pxで、カード番号・能力文などの小さな字は読めない。key は仮の値で、番号が分かったら差し替える",
+        "カード名は「…ヤソ」の形に見えるが、前の字（「?蜘蛛」?）が読めない",
+        "左辺に +2000 と丸数字があるが、丸数字の中が読めない"
+      ]
+    },
+    {
+      "key": "UNKNOWN-sd03-b",
+      "id": "unknown",
+      "type": "ホロビト",
+      "name": "かぶきり小僧",
+      "name_ruby": "unknown",
+      "color_mark": "青",
+      "cost": 3,
+      "power": 5500,
+      "family": "unknown",
+      "left_edge": null,
+      "abilities": "unknown",
+      "flavor": "unknown",
+      "trigger": {
+        "icon": "unknown",
+        "keyword": "unknown",
+        "text": "unknown"
+      },
+      "printings": [
+        {
+          "rarity_mark": "unknown",
+          "illustrator": "unknown",
+          "frame": "通常",
+          "source": "スタートデッキ 八十雲 収録カード一覧画像（依頼者経由、受領 2026-12-08）",
+          "source_date": "unknown",
+          "legibility": "partial"
+        }
+      ],
+      "notes": [
+        "収録カード一覧画像（2段目の7〜10枚目・4枚）でだけ見たカード。一覧のカードは約124×172pxで、カード番号・能力文などの小さな字は読めない。key は仮の値で、番号が分かったら差し替える",
+        "カード名は「かぶきり小僧」と読めた（ルビは読めない）",
+        "左辺にブーストの印字は見えない（null）",
+        "能力欄に字が見えないが、画像が小さいので能力の有無は unknown とした"
+      ]
+    },
+    {
+      "key": "UNKNOWN-sd03-c",
+      "id": "unknown",
+      "type": "ホロビト",
+      "name": "unknown",
+      "name_ruby": "unknown",
+      "color_mark": "青",
+      "cost": 3,
+      "power": 3000,
+      "family": "unknown",
+      "left_edge": null,
+      "abilities": "unknown",
+      "flavor": "unknown",
+      "trigger": {
+        "icon": "unknown",
+        "keyword": "unknown",
+        "text": "unknown"
+      },
+      "printings": [
+        {
+          "rarity_mark": "unknown",
+          "illustrator": "unknown",
+          "frame": "通常",
+          "source": "スタートデッキ 八十雲 収録カード一覧画像（依頼者経由、受領 2026-12-08）",
+          "source_date": "unknown",
+          "legibility": "partial"
+        }
+      ],
+      "notes": [
+        "収録カード一覧画像（3段目の1〜3枚目・3枚）でだけ見たカード。一覧のカードは約124×172pxで、カード番号・能力文などの小さな字は読めない。key は仮の値で、番号が分かったら差し替える",
+        "カード名は長く、終わりが「…ニャブル」?に見えるが読めない",
+        "左辺にブーストの印字は見えない（null）",
+        "能力欄に2行ほどの文がある（読めない）"
+      ]
+    },
+    {
+      "key": "UNKNOWN-sd03-d",
+      "id": "unknown",
+      "type": "ホロビト",
+      "name": "unknown",
+      "name_ruby": "unknown",
+      "color_mark": "青",
+      "cost": 5,
+      "power": 7000,
+      "family": "unknown",
+      "left_edge": {
+        "modifier": "+2000",
+        "cost": "unknown"
+      },
+      "abilities": "unknown",
+      "flavor": "unknown",
+      "trigger": {
+        "icon": "unknown",
+        "keyword": "unknown",
+        "text": "unknown"
+      },
+      "printings": [
+        {
+          "rarity_mark": "unknown",
+          "illustrator": "unknown",
+          "frame": "通常",
+          "source": "スタートデッキ 八十雲 収録カード一覧画像（依頼者経由、受領 2026-12-08）",
+          "source_date": "unknown",
+          "legibility": "partial"
+        }
+      ],
+      "notes": [
+        "収録カード一覧画像（3段目の7〜10枚目・4枚）でだけ見たカード。一覧のカードは約124×172pxで、カード番号・能力文などの小さな字は読めない。key は仮の値で、番号が分かったら差し替える",
+        "カード名は「?悪計画 ヤソと?雲」?に見えるが読めない",
+        "左辺に +2000 と丸数字があるが、丸数字の中が読めない"
+      ]
+    },
+    {
+      "key": "UNKNOWN-sd03-e",
+      "id": "unknown",
+      "type": "ワザ",
+      "name": "unknown",
+      "name_ruby": "unknown",
+      "color_mark": "青",
+      "cost": 2,
+      "power": null,
+      "family": null,
+      "left_edge": {
+        "modifier": "+3000",
+        "cost": null
+      },
+      "abilities": "unknown",
+      "flavor": "unknown",
+      "trigger": {
+        "icon": "unknown",
+        "keyword": "unknown",
+        "text": "unknown"
+      },
+      "printings": [
+        {
+          "rarity_mark": "unknown",
+          "illustrator": "unknown",
+          "frame": "通常",
+          "source": "スタートデッキ 八十雲 収録カード一覧画像（依頼者経由、受領 2026-12-08）",
+          "source_date": "unknown",
+          "legibility": "partial"
+        }
+      ],
+      "notes": [
+        "収録カード一覧画像（5段目の10枚目・1枚）でだけ見たカード。一覧のカードは約124×172pxで、カード番号・能力文などの小さな字は読めない。key は仮の値で、番号が分かったら差し替える",
+        "白い枠のワザ。左辺は +3000",
+        "能力欄に1行の文がある（読めない）"
+      ]
     }
   ]
 }

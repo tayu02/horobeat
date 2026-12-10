@@ -212,7 +212,7 @@ export function checkStarters(cards, path = "data/starter-decks.json") {
       const c = byKey.get(key);
       if (!c) { errors.push(`${d.id}: ${key} は data/cards.json にない`); continue; }
       if (!(Number.isInteger(count) && count > 0)) errors.push(`${d.id}: ${key} の枚数が正の整数でない`);
-      sum += count; byName[c.name] = (byName[c.name] || 0) + count;
+      sum += count; if (c.name !== "unknown") byName[c.name] = (byName[c.name] || 0) + count;   // 名前が読めないカードどうしは同名とみなさない
     }
     if (sum !== 50) errors.push(`${d.id}: 合計が ${sum} 枚（50枚であること）`);
     for (const [n, k] of Object.entries(byName)) if (k > 4) errors.push(`${d.id}: 「${n}」が ${k} 枚（同名4枚まで）`);
