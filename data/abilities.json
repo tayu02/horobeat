@@ -2409,6 +2409,70 @@
       ]
     }
   ],
+  "HB02-090": [
+    {
+      "trigger": {
+        "subject": "this_holobito_battle",
+        "event": "ended"
+      },
+      "conditions": [
+        {
+          "part": "front_cost_le",
+          "args": {
+            "n": 8
+          }
+        }
+      ],
+      "effects": [
+        "return_this_and_front_top_to_hand"
+      ]
+    }
+  ],
+  "HB02-091": [
+    {
+      "trigger": {
+        "subject": "this_holobito_battle",
+        "event": "ended"
+      },
+      "conditions": [
+        "used_waza_in_this_battle"
+      ],
+      "effects": [
+        {
+          "part": "select_own_upto",
+          "args": {
+            "color": "青",
+            "what": "エナ",
+            "n": 2,
+            "unit": "枚"
+          }
+        },
+        "make_unused"
+      ]
+    }
+  ],
+  "HB02-093": [
+    {
+      "keyword": "double_damage"
+    },
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "won_battle"
+      },
+      "conditions": [
+        "own_down_heart"
+      ],
+      "effects": [
+        {
+          "part": "recover",
+          "args": {
+            "target": "このホロビトと自分のハート"
+          }
+        }
+      ]
+    }
+  ],
   "PR-004": [
     {
       "trigger": {

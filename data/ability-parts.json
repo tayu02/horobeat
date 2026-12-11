@@ -637,6 +637,19 @@
     "own_kind_count_on_line": {
       "role": "効果条件",
       "text": "自分の{kind}のホロビトが{n}体以上ラインに出ている"
+    },
+    "return_this_and_front_top_to_hand": {
+      "role": "効果",
+      "text": "このカードと正面のホロビトの一番上のカードを持ち主の手札に戻す"
+    },
+    "used_waza_in_this_battle": {
+      "role": "効果条件",
+      "text": "このバトルでワザを使っていた"
+    },
+    "select_own_upto": {
+      "role": "効果",
+      "text": "自分の[{color}の]{what}を{n}{unit}まで選ぶ",
+      "ren": "自分の[{color}の]{what}を{n}{unit}まで選び"
     }
   }
 }

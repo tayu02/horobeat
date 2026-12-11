@@ -1417,6 +1417,52 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok((await log()).includes('捨てるカード'),'HB02-059: 相手が捨てるカードを選ぶ');
   await close();
 
+  // HB02-090 夕陽にほえろ 九郎坊: バトルが終わったとき、正面のホロビトのコストが8以下なら、このカードと正面のホロビトの一番上のカードを持ち主の手札に戻す
+  await setup({line:[['HB02-090']], heart:H5},{line:[['HD01-005','HD01-001']], heart:H5});
+  await battle();
+  s=await S();
+  ok(s.players[0].hand.some(c=>c.key==='HB02-090') && s.players[1].hand.some(c=>c.key==='HD01-001') && !s.players[0].line[0].length,'HB02-090: 正面（レオまる・コスト2）の一番上と自分を、それぞれの持ち主の手札に戻す');
+  ok(s.players[1].line[0].length===1 && s.players[1].line[0][0].key==='HD01-005','HB02-090: 正面の束の下のカード（疾風のカマイチ）はラインに残る');
+  await close();
+  await setup({line:[['HB02-090']], heart:H5},{line:[['HB01-061']], heart:H5});
+  await battle(); await close();
+  s=await S();
+  ok(s.players[0].line[0].some(c=>c.key==='HB02-090') && !s.players[1].hand.length,'HB02-090: 正面のコストが10（8より大きい）なら戻さない');
+  await close();
+
+  // HB02-091 寒合 ブルブルズ: バトルが終わったとき、このバトルでワザを使っていたなら、自分の青のエナを2枚まで選び、未使用にする
+  await setup({line:[[{k:'HB02-091',wazaUsed:[{uid:'W1',key:'HB01-076',mod:'+2000'}]}]], ena:[{k:'HB01-074',turned:true},{k:'HB01-074',turned:true},{k:'HB01-074',turned:true},{k:'HD01-001',turned:true}]});
+  await tap(await top(0,0)); await fxbtn('バトルが終わったとき');
+  pk=await picks(); s=await S();
+  ok(pk.length===3 && (await p.textContent('#pickmsg')).includes('2枚まで'),'HB02-091: ワザを使っていたので、青のエナだけを候補にして「2枚まで」選ばせる');
+  await tap(pk[0]);
+  await p.click('#pickCancel'); await wait(460);
+  s=await S();
+  ok(s.players[0].ena.filter(c=>!c.turned).length===1 && (await log()).includes('ここまでで選ぶのを終えた'),'HB02-091: 1枚で終えることもできる（2枚まで）。選んだ1枚を未使用にする');
+  await close();
+  await setup({line:[[{k:'HB02-091',wazaUsed:[{uid:'W1',key:'HB01-076',mod:'+2000'}]}]], ena:[{k:'HB01-074',turned:true},{k:'HB01-074',turned:true},{k:'HB01-074',turned:true}]});
+  await tap(await top(0,0)); await fxbtn('バトルが終わったとき');
+  pk=await picks(); await tap(pk[0]); pk=await picks(); await tap(pk[0]);
+  s=await S();
+  ok(s.players[0].ena.filter(c=>!c.turned).length===2,'HB02-091: 2枚選ぶと、そこで終わって2枚を未使用にする');
+  await close();
+  await setup({line:[['HB02-091']], ena:[{k:'HB01-074',turned:true}]});
+  await tap(await top(0,0)); await fxbtn('バトルが終わったとき');
+  ok((await picks()).length===0 && (await S()).players[0].ena[0].turned,'HB02-091: ワザを使っていなければ発動しない');
+  await close();
+
+  // HB02-093 山岳合 カッパクライム: ダブルダメージ／バトルに勝ったとき、自分にダウンしているハートがあるなら、このホロビトと自分のハートを回復する
+  await setup({line:[[{k:'HB02-093',turned:true}]], heart:[{k:'HD01-001',turned:true},{k:'HD01-001',turned:true},'HD01-001']});
+  ok((await badges(0,0)).includes('ダブルダメージ'),'HB02-093: ダブルダメージの印');
+  await tap(await top(0,0)); await fxbtn('バトルに勝ったとき');
+  s=await S();
+  ok(!s.players[0].line[0][0].turned && s.players[0].heart.every(c=>!c.turned),'HB02-093: このホロビトと、自分のダウンしているハート（2枚）を回復する');
+  await close();
+  await setup({line:[[{k:'HB02-093',turned:true}]], heart:['HD01-001']});
+  await tap(await top(0,0)); await fxbtn('バトルに勝ったとき');
+  ok((await S()).players[0].line[0][0].turned && (await log()).includes('満たさない'),'HB02-093: ダウンしているハートがなければ発動しない（このホロビトも回復しない）');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();
