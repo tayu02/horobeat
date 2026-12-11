@@ -1286,6 +1286,39 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok((await log()).includes('出さなかった'),'PR-038: 手札から出すのはやめられる（任意）');
   await close();
 
+  // ---- HB02-033 雷雷双重 レオジン（拡張パック第二弾、2026-12-07 受領）----
+  // トリプルダメージ（バトルに勝ったなら、相手プレイヤーに1ではなく3ダメージを与える）／このホロビトにはオーバービートできない
+  await setup({line:[['HB02-033']], heart:H5},{line:[['HD01-001']], heart:H5});
+  ok((await badges(0,0)).includes('トリプルダメージ') && (await badges(0,0)).includes('オーバービートされない'),'HB02-033: 「トリプルダメージ」「オーバービートされない」の印が出る');
+  ok(await p.evaluate(()=>{ const st=state.players[0].line[0]; return aiDD(st[st.length-1]); })===3,'HB02-033: AI の見積もりでも、勝ったときに与えるダメージを3として数える');
+  // ダブルオーバービートは未実装（rules_guess.md B-4）。効果の処理に「シミュレーターでは処理しません」と出る
+  await tap(await top(0,0)); await wait(200);
+  const sh33=await sheet();
+  ok(sh33.includes('ダブルオーバービート') && sh33.includes('シミュレーターでは処理しません'),'HB02-033: ダブルオーバービートは「シミュレーターでは処理しません」と示す（重ね方・コストの条件などが資料にない）');
+  await close();
+  // 3ダメージ目の前にハートが破壊されてチェック処理の質問が出るが、ここではダメージの値だけを見る（次の setup で片付く）
+  await battle();
+  let L33=await log();
+  ok(L33.includes('自分 12000') && L33.includes('受けるダメージ：3') && L33.includes('トリプルダメージ 3'),'HB02-033: 勝つと相手プレイヤーに3ダメージ（1ではなく3）');
+  // 「ダブルオーバービートで出たラウンド中、自分の他のファミリーのホロビトはダブルダメージを得る」:
+  // 出方を記録していないので、自分の場にこのカードがいて他のホロビトが勝ったら、ダブルダメージを持つか聞く
+  await setup({line:[['HB01-001'],['HB02-033']], heart:H5},{line:[['HD01-001'],['HD01-001']], heart:H5});
+  await battle();
+  ok((await q()).includes('雷雷双重 レオジン') && (await q()).includes('ダブルオーバービート'),'HB02-033: 自分の場にいるとき、勝った他のホロビト（雷獣 レオ）のダブルダメージを聞く');
+  await choose('持っている');
+  ok((await log()).includes('受けるダメージ：2'),'HB02-033: 「持っている」→ 相手プレイヤーに2ダメージ');
+  await close();
+  await setup({line:[['HB01-001'],['HB02-033']], heart:H5},{line:[['HD01-001'],['HD01-001']], heart:H5});
+  await battle();
+  await choose('持っていない');
+  ok((await log()).includes('受けるダメージ：1'),'HB02-033: 「持っていない」→ 1ダメージ');
+  await close();
+  // このカードがいなければ聞かない
+  await setup({line:[['HB01-001']], heart:H5},{line:[['HD01-001']], heart:H5});
+  await battle();
+  ok(!(await q()).includes('ダブルオーバービート') && (await log()).includes('受けるダメージ：1'),'HB02-033 がいなければ聞かずに1ダメージ');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();

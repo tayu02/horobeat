@@ -2233,6 +2233,24 @@
       ]
     }
   ],
+  "HB02-033": [
+    {
+      "keyword": "double_overbeat"
+    },
+    {
+      "effects": [
+        "double_overbeat_round_family_double_damage"
+      ]
+    },
+    {
+      "keyword": "triple_damage"
+    },
+    {
+      "effects": [
+        "cannot_be_overbeaten_no_comma"
+      ]
+    }
+  ],
   "PR-004": [
     {
       "trigger": {
