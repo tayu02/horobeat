@@ -123,7 +123,8 @@
     },
     "draw": {
       "role": "効果",
-      "text": "[{who}は]カードを{n}枚引く"
+      "text": "[{who}は]カードを{n}枚引く",
+      "ren": "[{who}は]カードを{n}枚引き"
     },
     "power_plus": {
       "role": "効果",
@@ -604,6 +605,38 @@
     "double_overbeat_round_family_double_damage": {
       "role": "効果",
       "text": "このホロビトがダブルオーバービートで出たラウンド中、自分の他のファミリーのホロビトはダブルダメージを得る"
+    },
+    "own_line_other_won": {
+      "role": "効果条件",
+      "text": "自分の第{n}ラインにいる他のホロビトがバトルに勝った"
+    },
+    "that_holobito_damage_plus": {
+      "role": "効果",
+      "text": "そのホロビトが相手プレイヤーに与えるダメージを+{n}する"
+    },
+    "may_play_selected_to_new_line": {
+      "role": "効果",
+      "text": "新しいラインに出してもよい"
+    },
+    "sel_is_cost_color_holobito": {
+      "role": "効果条件",
+      "text": "それがコスト{n}以下の{color}のホロビト"
+    },
+    "put_sel_to_new_line": {
+      "role": "効果",
+      "text": "新しいラインに出す"
+    },
+    "otherwise_to_grave": {
+      "role": "効果",
+      "text": "そうでないなら墓地に置く"
+    },
+    "note_no_empty_line_nothing": {
+      "role": "補足",
+      "text": "（ホロビトを出すときに空いているラインがないなら、かわりに何もしない）"
+    },
+    "own_kind_count_on_line": {
+      "role": "効果条件",
+      "text": "自分の{kind}のホロビトが{n}体以上ラインに出ている"
     }
   }
 }

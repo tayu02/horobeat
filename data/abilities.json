@@ -2233,6 +2233,99 @@
       ]
     }
   ],
+  "HB02-021": [
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "entered"
+      },
+      "effects": [
+        {
+          "part": "select_own",
+          "args": {
+            "what": "エナ",
+            "n": 1,
+            "unit": "枚"
+          },
+          "then": "。"
+        },
+        {
+          "part": "put_sel_to_new_line",
+          "then": "。",
+          "if": [
+            {
+              "part": "sel_is_cost_color_holobito",
+              "args": {
+                "n": 2,
+                "color": "赤"
+              }
+            }
+          ]
+        },
+        "otherwise_to_grave"
+      ],
+      "note": {
+        "part": "note_no_empty_line_nothing",
+        "sep": "\n"
+      }
+    }
+  ],
+  "HB02-022": [
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "entered"
+      },
+      "conditions": [
+        {
+          "part": "in_lines",
+          "args": {
+            "from": 2,
+            "to": 5
+          }
+        }
+      ],
+      "effects": [
+        {
+          "part": "select_from_hand",
+          "args": {
+            "n": 2,
+            "m": 1
+          }
+        },
+        "may_play_selected_to_new_line"
+      ]
+    }
+  ],
+  "HB02-024": [
+    {
+      "trigger": {
+        "subject": "self_player",
+        "event": "ended_summon_phase"
+      },
+      "conditions": [
+        {
+          "part": "own_kind_count_on_line",
+          "args": {
+            "kind": "ファミリー",
+            "n": 3
+          }
+        }
+      ],
+      "effects": [
+        {
+          "part": "select_own",
+          "args": {
+            "color": "赤",
+            "what": "エナ",
+            "n": 2,
+            "unit": "枚"
+          }
+        },
+        "make_unused"
+      ]
+    }
+  ],
   "HB02-033": [
     {
       "keyword": "double_overbeat"
@@ -2248,6 +2341,71 @@
     {
       "effects": [
         "cannot_be_overbeaten_no_comma"
+      ]
+    }
+  ],
+  "HB02-055": [
+    {
+      "keyword": {
+        "part": "barrier",
+        "args": {
+          "n": 1
+        }
+      }
+    },
+    {
+      "keyword": {
+        "part": "ena_yomi",
+        "args": {
+          "n": 3,
+          "color": "緑",
+          "subject": "このホロビト"
+        }
+      },
+      "sub": [
+        {
+          "conditions": [
+            {
+              "part": "own_line_other_won",
+              "args": {
+                "n": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "part": "that_holobito_damage_plus",
+              "args": {
+                "n": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "HB02-059": [
+    {
+      "keyword": "double_damage"
+    },
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "won_battle"
+      },
+      "effects": [
+        {
+          "part": "draw",
+          "args": {
+            "n": 1
+          }
+        },
+        {
+          "part": "opponent_discard",
+          "args": {
+            "n": 1
+          }
+        }
       ]
     }
   ],

@@ -1332,6 +1332,81 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(!(await p.$('#sheet button[data-dob]')),'ダブルオーバービートを持たないカードには、ボタンを出さない');
   await close();
 
+  // ===== 拡張パック第二弾の新規カード（2026-12-11 受領）=====
+  // HB02-021 術師 ニャンタスティック: 出たとき、自分のエナを1枚選ぶ。それがコスト2以下の赤のホロビトなら、新しいラインに出す。そうでないなら墓地に置く
+  await setup({hand:['HB02-021'], ena:['HB01-001','HD01-017']});
+  await moveTo(await inZone(0,'hand','HB02-021'),'line',0);
+  pk=await picks(); s=await S();
+  ok(pk.length===2 && s.players[0].ena.every(c=>pk.includes(c.uid)),'HB02-021: 出たとき、自分のエナ（使用済み・未使用を問わず）を選ばせる');
+  await tap(s.players[0].ena.find(c=>c.key==='HB01-001').uid);
+  s=await S();
+  ok(s.players[0].line[1].length===1 && s.players[0].line[1][0].key==='HB01-001' && s.players[0].ena.length===1,'HB02-021: コスト2以下の赤のホロビト（雷獣 レオ）なら、新しいライン（第2ライン）に出す');
+  await close();
+  await setup({hand:['HB02-021'], ena:['HB01-001','HD01-017']});
+  await moveTo(await inZone(0,'hand','HB02-021'),'line',0);
+  s=await S(); await tap(s.players[0].ena.find(c=>c.key==='HD01-017').uid);
+  s=await S();
+  ok(s.players[0].grave.some(c=>c.key==='HD01-017') && !s.players[0].line[1].length,'HB02-021: そうでないなら（コスト7）墓地に置く');
+  await close();
+  await setup({hand:['HB02-021'], ena:['HB01-001'], line:[[],['HD01-001'],['HD01-001'],['HD01-001'],['HD01-001']]});
+  await moveTo(await inZone(0,'hand','HB02-021'),'line',0);
+  s=await S(); await tap(s.players[0].ena[0].uid);
+  s=await S();
+  ok(s.players[0].ena.length===1 && s.players[0].ena[0].key==='HB01-001' && !s.players[0].grave.length && (await log()).includes('かわりに何もしない'),'HB02-021: 空いているラインがないなら、かわりに何もしない（エナに残る。墓地にも置かない）');
+  await close();
+
+  // HB02-022 レオ〜閃光〜: 出たとき、第2〜5ラインにいるなら、手札からコスト2以下のホロビトを1体選び、新しいラインに出してもよい
+  await setup({hand:['HB02-022','HD01-001','HD01-017'], line:[['HB01-001']]});
+  await moveTo(await inZone(0,'hand','HB02-022'),'line',1);
+  pk=await picks(); s=await S();
+  ok(pk.length===1 && pk[0]===s.players[0].hand.find(c=>c.key==='HD01-001').uid,'HB02-022: 第2ラインに出たとき、手札のコスト2以下のホロビト（レオまる）だけを候補に出す');
+  await tap(pk[0]);
+  s=await S();
+  ok(s.players[0].line[2].length===1 && s.players[0].line[2][0].key==='HD01-001' && !s.players[0].ena.length,'HB02-022: 選んだホロビトを新しいライン（第3ライン）に出す（コストは支払わない）');
+  await close();
+  await setup({hand:['HB02-022','HD01-001']});
+  await moveTo(await inZone(0,'hand','HB02-022'),'line',0);
+  ok((await picks()).length===0 && (await S()).players[0].hand.length===1,'HB02-022: 第1ラインに出たときは発動しない');
+  await close();
+
+  // HB02-024 雷獣兄者: 自分が召喚フェイズを終えたとき、自分のファミリーのホロビトが3体以上ラインに出ているなら、自分の赤のエナを2枚選び、未使用にする
+  // 「ファミリーのホロビト」は、種族に「ファミリー」を含むホロビト（依頼者の判断 2026-12-11）
+  await setup({line:[['HB02-024'],['HB01-001'],['HD01-005']], ena:[{k:'HD01-001',turned:true},{k:'HD01-001',turned:true},{k:'HD02-001',turned:true}]});
+  await p.evaluate(()=>{ state.phase=0; state.first=0; render(); });
+  await p.click('#btnPhase'); await wait(600);
+  pk=await picks(); s=await S();
+  ok(pk.length===2 && pk.every(u=>s.players[0].ena.find(c=>c.uid===u).key==='HD01-001'),'HB02-024: ライガ・ファミリー2体＋フウガ・ファミリー1体＝3体 → 赤のエナだけを候補に出す');
+  await tap(pk[0]); await tap(pk[1]);
+  s=await S();
+  ok(s.players[0].ena.filter(c=>c.key==='HD01-001').every(c=>!c.turned) && s.players[0].ena.find(c=>c.key==='HD02-001').turned,'HB02-024: 選んだ赤のエナ2枚を未使用にする（緑は使用済みのまま）');
+  await close();
+  await setup({line:[['HB02-024'],['HB01-001'],['HD02-001']], ena:[{k:'HD01-001',turned:true},{k:'HD01-001',turned:true}]});
+  await p.evaluate(()=>{ state.phase=0; state.first=0; render(); });
+  await p.click('#btnPhase'); await wait(600);
+  ok((await picks()).length===0 && (await S()).players[0].ena.every(c=>c.turned),'HB02-024: スザク・ブラッド（しなずいさま）は数えない → 2体なので発動しない');
+  await close();
+
+  // HB02-055 滅師範 黒雲斎と陰摩羅鬼: 1バリア／エナ詠み③（緑）: 自分の第1ラインにいる他のホロビトがバトルに勝ったなら、そのホロビトが相手プレイヤーに与えるダメージを+1する
+  // 第1ラインは雷獣 レオ（4000）対 しなずいさま（2000）で勝つ。第2ラインの黒雲斎は相手がいないので不戦勝（自分自身には +1 しない）
+  await setup({line:[['HB01-001'],['HB02-055']], ena:['HD02-001','HD02-001','HD02-001'], heart:H5},{line:[['HD02-001']], heart:H5});
+  ok((await badges(0,1)).includes('1バリア') && (await badges(0,1)).includes('エナ詠み'),'HB02-055: 「1バリア」「エナ詠み」の印');
+  await battle();
+  let L55=await log();
+  ok(L55.includes('受けるダメージ：2（基本 1・「滅師範 黒雲斎と陰摩羅鬼」の効果 +1）'),'HB02-055: 第1ラインの他のホロビト（雷獣 レオ）が勝つと、相手プレイヤーへのダメージが +1（1 → 2） '+L55.slice(0,400));
+  await setup({line:[['HB01-001'],['HB02-055']], ena:['HD02-001','HD02-001'], heart:H5},{line:[['HD02-001']], heart:H5});
+  await battle();
+  ok((await log()).includes('受けるダメージ：1') && !(await log()).includes('黒雲斎と陰摩羅鬼」の効果'),'HB02-055: 緑のエナが2枚ならエナ詠みを満たさず、+1 しない');
+
+  // HB02-059 熱闘観戦 不死火&ショウ: ダブルダメージ／バトルに勝ったとき、カードを1枚引き、相手は手札を1枚選んで捨てる
+  await setup({line:[['HB02-059']]},{hand:['HD02-003','HD01-001']});
+  ok((await badges(0,0)).includes('ダブルダメージ'),'HB02-059: ダブルダメージの印');
+  await tap(await top(0,0)); await fxbtn('バトルに勝ったとき');
+  pk=await picks(); s=await S();
+  ok(s.players[0].hand.length===1 && pk.length===2 && s.players[1].hand.every(c=>pk.includes(c.uid)),'HB02-059: 勝ったとき、カードを1枚引き、相手の手札が光る（選ぶのは相手）');
+  await tap(pk[0]);
+  ok((await log()).includes('捨てるカード'),'HB02-059: 相手が捨てるカードを選ぶ');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();
