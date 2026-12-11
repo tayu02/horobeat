@@ -992,12 +992,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok((await S()).players[0].grave.some(c=>c.key==='HB01-001'),'HD03-003: ダウンしているホロビトに与えると破壊される');
 
   // HD03-007 闇蜘蛛隊 武牙奪: 出たとき、自分のギャングのホロビトを1体選び、1ダメージを与えてもよい。そうしたなら、カードを2枚引く
-  // 「ギャングのホロビト」が何を指すかは決まっていない（A-25）ので、自分のホロビトをすべて候補にし、種族を示して選ばせる
+  // 「ギャングのホロビト」は、種族に「ギャング」を含むホロビト（依頼者の判断 2026-12-11。rules_guess.md A-25）
   await setup({hand:['HD03-007'], line:[['HD03-002'],['HB01-001']]});
   await moveTo(await inZone(0,'hand','HD03-007'),'line',2);
   pk=await picks(); s=await S();
   const pm=await p.evaluate(()=>document.getElementById('pickmsg').textContent);
-  ok(pk.length===3 && pm.includes('ギャングのホロビト') && pm.includes('ウラロジ・ギャング') && pm.includes('ライガ・ファミリー'),'HD03-007: 自分のホロビトをすべて候補にし、「ギャングのホロビト」が決まっていないことと種族を示す '+JSON.stringify(pm));
+  ok(pk.length===2 && pk.includes(s.players[0].line[0][0].uid) && pk.includes(s.players[0].line[2][0].uid) && !pk.includes(s.players[0].line[1][0].uid) && pm.includes('種族に「ギャング」を含む'),
+     'HD03-007: 種族に「ギャング」を含むホロビト（配管工アゲルとクラゲ火・武牙奪自身）だけを候補にし、ライガ・ファミリー（雷獣 レオ）は出さない '+JSON.stringify(pm));
   await tap(s.players[0].line[0][0].uid);
   ok((await opts()).some(t=>t==='与える'),'HD03-007: 「与えてもよい」なので、与えるか聞く');
   await choose('与える');
@@ -1010,7 +1011,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(!s.players[0].line[0][0].turned && s.players[0].deck.length===10,'HD03-007: 与えなければ、引かない');
 
   // HD03-011 盟撃！ ヤソ: 出たとき、自分のギャングのホロビトを1体選び、1ダメージを与えてもよい。そうしたなら、自分の青のエナを1枚選び、未使用にする
-  await setup({hand:['HD03-011'], line:[['HB01-001']], ena:[{k:'HB01-074',turned:true},{k:'HD01-001',turned:true}]});
+  await setup({hand:['HD03-011'], line:[['HD03-002']], ena:[{k:'HB01-074',turned:true},{k:'HD01-001',turned:true}]});
   await moveTo(await inZone(0,'hand','HD03-011'),'line',1);
   await tap(await top(0,0)); await choose('与える');
   pk=await picks(); s=await S();
@@ -1018,6 +1019,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await tap(pk[0]);
   s=await S();
   ok(!s.players[0].ena[0].turned && s.players[0].ena[1].turned,'HD03-011: 選んだ青のエナを未使用にする');
+  // ギャングのホロビトが自分（盟撃！ ヤソ）だけなら、候補は自分だけ
+  await setup({hand:['HD03-011'], line:[['HB01-001']]});
+  await moveTo(await inZone(0,'hand','HD03-011'),'line',1);
+  pk=await picks(); s=await S();
+  ok(pk.length===1 && pk[0]===s.players[0].line[1][0].uid,'HD03-011: 雷獣 レオ（ライガ・ファミリー）は候補に出さない');
+  await close();
 
   // HD03-012 濡合 クラアゲル: ダウンしたとき、手札からワザを1枚選び、捨ててもよい。そうしたなら、自分の青のエナを2枚選び、未使用にする
   await setup({line:[['HD03-012']], hand:['HB01-076','HD01-001'], ena:[{k:'HB01-074',turned:true},{k:'HB01-074',turned:true},{k:'HD01-001',turned:true}]});
@@ -1262,28 +1269,31 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await close();
 
   // ---- PR-038 紅合身 レオジン ----
-  // 「ファミリー」が何を指すかは印字から決まらない（rules_guess.md B-8）。決めつけずに聞く／人に選ばせる
-  // 自分のラインに他のホロビトがいなければ、どう読んでも条件を満たさない → 聞かずに 5000 のまま
+  // 「ファミリーのホロビト」は、種族に「ファミリー」を含むホロビト（依頼者の判断 2026-12-11。rules_guess.md A-25）
+  // 自分のラインに他のホロビトがいなければ +2000 しない
   await setup({line:[['PR-038']], hand:['HB01-001','HD02-001','HB01-061'], heart:H5},{line:[['HD01-001']], heart:H5});
   await battle();
   ok((await log()).includes('自分 5000'),'PR-038: 自分のラインに他のホロビトがいないので +2000 しない（聞かない）');
-  // 勝ったとき: 手札のコスト2以下のホロビトを、種族で絞らずに光らせ、何を指すかが未確定だと示す
+  // 勝ったとき: 手札のコスト2以下の、種族に「ファミリー」を含むホロビトだけを光らせる
   pk=await picks();
   const msg038=await p.textContent('#pickmsg');
-  ok(pk.length===2 && msg038.includes('印字からは決まっていない') && msg038.includes('スザク・ブラッド') && msg038.includes('ライガ・ファミリー'),
-     'PR-038: 勝ったとき、コスト2以下のホロビト（雷獣 レオ・しなずいさま）を光らせ、「ファミリー」が未確定であることと候補の種族を示す');
-  await tap((await S()).players[0].hand.find(c=>c.key==='HB01-001').uid);
+  ok(pk.length===1 && pk[0]===(await S()).players[0].hand.find(c=>c.key==='HB01-001').uid && msg038.includes('種族に「ファミリー」を含む'),
+     'PR-038: 勝ったとき、コスト2以下のファミリーのホロビト（雷獣 レオ）だけを光らせる（スザク・ブラッドのしなずいさまは出さない）');
+  await tap(pk[0]);
   s=await S();
   ok(s.players[0].line[1].length===1 && s.players[0].line[1][0].key==='HB01-001' && !s.players[0].ena.length,'PR-038: 選んだホロビトが第2ラインに出る（コストは支払わない）');
   await close();
-  // 自分のラインに他のホロビトがいれば聞く。「満たしている」なら 5000＋2000＝7000
-  await setup({line:[['PR-038'],['HB01-001']], hand:['HD02-001'], heart:H5},{line:[['HD01-001']], heart:H5});
+  // 自分のラインにファミリーの他のホロビトがいれば、聞かずに 5000＋2000＝7000
+  await setup({line:[['PR-038'],['HB01-001']], hand:['HD01-001'], heart:H5},{line:[['HD01-001']], heart:H5});
   await battle();
-  ok((await q()).includes('ファミリー') && (await q()).includes('雷獣 レオ（種族: ライガ・ファミリー）'),'PR-038: 自分のラインに他のホロビトがいるときは、他のホロビトと種族を示して聞く');
-  await choose('満たしている');
-  ok((await log()).includes('自分 7000'),'PR-038: 「満たしている」→ 5000＋2000＝7000');
+  ok((await log()).includes('自分 7000') && !(await q()).includes('満たしているとして'),'PR-038: 自分のラインに他のファミリーのホロビト（雷獣 レオ）がいるので、聞かずに +2000（7000）');
   await p.click('#pickCancel'); await wait(460);
   ok((await log()).includes('出さなかった'),'PR-038: 手札から出すのはやめられる（任意）');
+  await close();
+  // 他のホロビトがスザク・ブラッドだけなら +2000 しない
+  await setup({line:[['PR-038'],['HD02-001']], heart:H5},{line:[['HD01-001']], heart:H5});
+  await battle();
+  ok((await log()).includes('自分 5000'),'PR-038: 他のホロビトがスザク・ブラッド（しなずいさま）だけなら +2000 しない');
   await close();
 
   // ---- HB02-033 雷雷双重 レオジン（拡張パック第二弾、2026-12-07 受領）----

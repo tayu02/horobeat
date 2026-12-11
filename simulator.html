@@ -1031,6 +1031,13 @@ function holoCount(cards){
   });
   return { min:min, max:max };
 }
+// 種族に word（「ファミリー」「ギャング」など）を含むか。"yes" / "no" / "unknown"（種族が読めていない）。
+// 能力文の「〇〇のホロビト」は、種族に〇〇を含むホロビト（依頼者の判断 2026-12-11。rules_guess.md A-25）。怪封戦では全ての種族を持つ
+function famHas(d, word){
+  if (kaifu()) return "yes";
+  if (!d || d.family === "unknown" || d.family === undefined) return "unknown";
+  return typeof d.family === "string" && d.family.indexOf(word) >= 0 ? "yes" : "no";
+}
 // 種族に word を含むホロビトの数（怪封戦では全てのホロビトが全ての種族を持つ）
 function kindCount(cards, word){
   var min = 0, max = 0;
@@ -1105,8 +1112,16 @@ var PART_FX = {
         " 枚です。バトルの区切りは記録していないので、前のバトルの分が含まれることがあります）"); } },
   did_so:                  { how:"自動", why:"直前の「〜てもよい」を実際に行ったか",
     cond:function(x){ return x.didSo === true ? YES : NO; } },
-  on_line:                 { how:"自動", why:"「このホロビトが」なら、束の一番上ならライン上。束の下のカードはホロビトとして扱われない（総合ルール 4.9.3.7）ので当たらない。「自分の他のファミリーのホロビトが」(PR-038) は、自分のラインに他のホロビトが1体もいなければ満たさない。いるときは、「ファミリー」が何を指すかが印字から決まらないので聞く（→ rules_guess.md B-8）",
+  on_line:                 { how:"自動", why:"「このホロビトが」なら、束の一番上ならライン上。束の下のカードはホロビトとして扱われない（総合ルール 4.9.3.7）ので当たらない。「自分の他のファミリーのホロビトが」(PR-038) は、自分のラインに、種族に「ファミリー」を含む他のホロビトがいるかで判定する（依頼者の判断 2026-12-11。→ rules_guess.md A-25）。種族が読めていないカードで結論が割れたときだけ聞く",
     cond:function(x, a){
+      // 「自分の[他の]〇〇のホロビトがラインに出ている」（PR-038）: 種族に〇〇を含むホロビトを数える（依頼者の判断 2026-12-11）
+      var km0 = a && typeof a.subject === "string" ? /^自分の(他の)?(.+)のホロビト$/.exec(a.subject) : null;
+      if (km0){
+        var tops0 = [];
+        state.players[x.pi].line.forEach(function(st){ var t = st[st.length - 1]; if (t && (!km0[1] || t !== x.card)) tops0.push(t); });
+        var t0 = kindCount(tops0, km0[2]);
+        return atLeast(t0, 1, "自分のラインに、種族に「" + km0[2] + "」を含む" + (km0[1] ? "他の" : "") + "ホロビトがいるか、種族が読めていないカードがあるため判定できません。いるとして扱いますか？");
+      }
       if (a && a.subject && a.subject !== "このホロビト"){
         // 主語が「自分の…ホロビト」なら、どう読んでも、自分のラインにこのホロビト以外のホロビトがいなければ満たさない
         var others = [];
@@ -1279,19 +1294,22 @@ var PART_FX = {
       if (isAI(x.pi)) return aiLater(function(){ aiSay(x.pi, "正面と入れ替える"); go(); });
       fxChoose("「" + nm(pick) + "」を、正面の「" + nm(front) + "」と入れ替えますか？", ["入れ替える", "入れ替えない"],
         function(i){ if (i === 0) go(); else no(); }, no); } },
-  select_own:              { how:"選択", why:"エナならエナゾーンから、ホロビトならラインの一番上から選ばせる（束の下のカードはホロビトとして扱われない。総合ルール 4.9.3.7）",
+  select_own:              { how:"選択", why:"エナならエナゾーンから、ホロビトならラインの一番上から選ばせる（束の下のカードはホロビトとして扱われない。総合ルール 4.9.3.7）。「自分のギャングのホロビト」(HD03-007・HD03-011) は、種族に「ギャング」を含むホロビトだけを候補にする（依頼者の判断 2026-12-11。→ rules_guess.md A-25）",
     run:function(x, a, next, stop){
       var P = state.players[x.pi];
-      // 「自分のギャングのホロビト」（HD03-007・HD03-011）: 「ギャング」が何を指すかは印字から決まらない（rules_guess.md A-25。
-      // 「ファミリーのホロビト」と同じ）。決めつけず、自分のホロビトをすべて候補にし、種族を示して人に選ばせる（AI の番でも聞く）
+      // 「自分のギャングのホロビト」（HD03-007・HD03-011）: 種族に「ギャング」を含むホロビト（依頼者の判断 2026-12-11。rules_guess.md A-25）。
+      // 種族が読めていないカードも候補に入れる
       var km = typeof a.what === "string" ? /^(.+)のホロビト$/.exec(a.what) : null;
       if (km){
         var ks = [];
-        P.line.forEach(function(st){ var t = st[st.length - 1]; if (t && t.up && isHolo(t)) ks.push(t.uid); });
-        if (!ks.length){ x.sel = null; fxLog("自分のラインにホロビトがいないので、選べない"); return next(); }
-        var fams = ks.map(function(u){ var c = findCard(u).card, d = cardDef(c); return nm(c) + "＝" + (d && d.family !== null ? d.family : "なし"); }).join("・");
+        P.line.forEach(function(st){ var t = st[st.length - 1]; if (t && t.up && isHolo(t) && famHas(cardDef(t), km[1]) !== "no") ks.push(t.uid); });
+        if (!ks.length){ x.sel = null; fxLog("自分のラインに、種族に「" + km[1] + "」を含むホロビトがいないので、選べない"); return next(); }
         var pickK = function(uid){ x.sel = [findCard(uid).card]; focusTgt(uid); fxLog(nm(x.sel[0]) + " を選んだ"); next(); };
-        var q = "「" + km[1] + "のホロビト」が何を指すかは印字からは決まっていません（種族のことかもしれません）。自分のホロビトから" + a.n + "体選んでください（種族: " + fams + "）";
+        var q = "自分の" + km[1] + "のホロビト（種族に「" + km[1] + "」を含むもの）を" + a.n + "体選んでください";
+        // AI: 続く効果はダメージ（HD03-007・HD03-011）なので、ダウンしていない・パワーの小さいものを選ぶ
+        if (isAI(x.pi)) return aiLater(function(){
+          var pick = ks.map(function(u){ return findCard(u).card; }).sort(function(p0, q0){ return ((p0.turned ? 1 : 0) - (q0.turned ? 1 : 0)) || (aiPw(p0) - aiPw(q0)); })[0];
+          aiSay(x.pi, "効果で選ぶ" + km[1] + "のホロビト（ダウンしていない・パワーの小さいもの）"); pickK(pick.uid); });
         if (isRemote(x.pi)) return olAsk("pick", { what:"ホロビト", uids:ks, prompt:"あなたのカードの効果：" + q, optional:true }, function(r){
           if (r.cancel || !findCard(r.uid)){ x.sel = null; fxLog("選ぶ処理は手で行う"); return next(); }
           pickK(r.uid); });
@@ -1461,22 +1479,25 @@ var PART_FX = {
         left--;
         heartDamage(o, hit, function(){});
       })(); } },
-  may_play_from_hand_to_line: { how:"選択", why:"任意なので出さないことも選べる。候補は手札の印字のコストと色で絞る（コストの増減は計算しない）。出し先は、ホロビトがいないラインのうち第1ラインに近いもの。「の」の前が色（赤・青・緑。総合ルール 2.4.1）でない「ファミリーのホロビト」(PR-038) は、何を指すかが印字から決まらないので、コストだけで絞った候補から人が選ぶ（AI の番でも聞く。→ rules_guess.md B-8）",
+  may_play_from_hand_to_line: { how:"選択", why:"任意なので出さないことも選べる。候補は手札の印字のコストと色で絞る（コストの増減は計算しない）。出し先は、ホロビトがいないラインのうち第1ラインに近いもの。「の」の前が色（赤・青・緑。総合ルール 2.4.1）でない「ファミリーのホロビト」(PR-038) は、種族に「ファミリー」を含むホロビトで絞る（依頼者の判断 2026-12-11。→ rules_guess.md A-25）。種族が読めていないカードも候補に入れて示す",
     run:function(x, a, next){
       var P = state.players[x.pi];
-      var isColor = ["赤", "青", "緑"].indexOf(a.kind) >= 0, unsure = !!a.kind && !isColor;
+      // 「の」の前が色でなければ（「ファミリーのホロビト」）、種族にその語を含むホロビト（依頼者の判断 2026-12-11）。種族が読めていないカードも候補に入れて示す
+      var isColor = ["赤", "青", "緑"].indexOf(a.kind) >= 0, isKind = !!a.kind && !isColor;
       var cands = P.hand.filter(function(c){
         var d = cardDef(c);
         return c.up && d && d.type === "ホロビト" && typeof d.cost === "number" && d.cost <= a.n &&
-               (!isColor || hasColor(d, a.kind));
+               (!isColor || hasColor(d, a.kind)) && (!isKind || famHas(d, a.kind) !== "no");
       }).map(function(c){ return c.uid; });
+      var unsure = isKind && cands.some(function(u){ return famHas(cardDef(findCard(u).card), a.kind) === "unknown"; });
       var idx = firstEmptyLine(x.pi);
       if (idx === -1){ fxLog("ホロビトがいないラインがないので、出せない"); return next(); }
       if (isAI(x.pi) && cands.length && !unsure) return aiLater(function(){
         var u = cands[0]; aiSay(x.pi, "効果で手札から出すホロビト");
         triggerToLine(x.pi, findCard(u).card, idx, function(){}, next); });
-      var note = unsure ? "。「" + a.kind + "のホロビト」が何を指すかは印字からは決まっていないので、コスト" + a.n + "以下のホロビトをすべて光らせています。当てはまると考えるものを選んでください（候補の種族: " +
-        cands.map(function(u){ var c = findCard(u).card, d = cardDef(c); return nm(c) + "＝" + (d.family === null ? "なし" : d.family); }).join("・") + "）" : "";
+      var note = isKind ? "。「" + a.kind + "のホロビト」は、種族に「" + a.kind + "」を含むホロビトとして光らせています（依頼者の判断）" +
+        (unsure ? "。種族が読めていないカードも光らせています（候補の種族: " +
+        cands.map(function(u){ var c = findCard(u).card, d = cardDef(c); return nm(c) + "＝" + (d.family === null ? "なし" : d.family); }).join("・") + "）" : "") : "";
       startPick(cands, "手札からコスト" + a.n + "以下の" + (a.kind || "") + "のホロビトを" + a.m + "体、第" + (idx + 1) + "ラインに出せます（コストは支払いません。印字のコストで選んでいます）" + note,
         function(uid){ triggerToLine(x.pi, findCard(uid).card, idx, function(){}, next); },
         function(){ fxLog("出さなかった"); next(); }, "出さない"); } },
