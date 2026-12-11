@@ -1291,32 +1291,45 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await setup({line:[['HB02-033']], heart:H5},{line:[['HD01-001']], heart:H5});
   ok((await badges(0,0)).includes('トリプルダメージ') && (await badges(0,0)).includes('オーバービートされない'),'HB02-033: 「トリプルダメージ」「オーバービートされない」の印が出る');
   ok(await p.evaluate(()=>{ const st=state.players[0].line[0]; return aiDD(st[st.length-1]); })===3,'HB02-033: AI の見積もりでも、勝ったときに与えるダメージを3として数える');
-  // ダブルオーバービートは未実装（rules_guess.md B-4）。効果の処理に「シミュレーターでは処理しません」と出る
-  await tap(await top(0,0)); await wait(200);
-  const sh33=await sheet();
-  ok(sh33.includes('ダブルオーバービート') && sh33.includes('シミュレーターでは処理しません'),'HB02-033: ダブルオーバービートは「シミュレーターでは処理しません」と示す（重ね方・コストの条件などが資料にない）');
-  await close();
   // 3ダメージ目の前にハートが破壊されてチェック処理の質問が出るが、ここではダメージの値だけを見る（次の setup で片付く）
   await battle();
   let L33=await log();
   ok(L33.includes('自分 12000') && L33.includes('受けるダメージ：3') && L33.includes('トリプルダメージ 3'),'HB02-033: 勝つと相手プレイヤーに3ダメージ（1ではなく3）');
-  // 「ダブルオーバービートで出たラウンド中、自分の他のファミリーのホロビトはダブルダメージを得る」:
-  // 出方を記録していないので、自分の場にこのカードがいて他のホロビトが勝ったら、ダブルダメージを持つか聞く
-  await setup({line:[['HB01-001'],['HB02-033']], heart:H5},{line:[['HD01-001'],['HD01-001']], heart:H5});
-  await battle();
-  ok((await q()).includes('雷雷双重 レオジン') && (await q()).includes('ダブルオーバービート'),'HB02-033: 自分の場にいるとき、勝った他のホロビト（雷獣 レオ）のダブルダメージを聞く');
-  await choose('持っている');
-  ok((await log()).includes('受けるダメージ：2'),'HB02-033: 「持っている」→ 相手プレイヤーに2ダメージ');
+
+  // ダブルオーバービート（資料にないところは依頼者の判断 2026-12-11。rules_guess.md B-4）
+  // 若いラインの束が上・空いたラインは詰める・2体のコストの合計が未満・支払いは差・色はふつうのオーバービートと同じ
+  const R6=['HD01-001','HD01-001','HD01-001','HD01-001','HD01-001','HD01-001'];
+  await setup({hand:['HB02-033'], line:[[{k:'HB01-001',turned:true}],[{k:'HD02-009',turned:true}],['HD01-005'],['HD02-001']], ena:R6, heart:H5},{heart:H5});
+  await tap(await inZone(0,'hand','HB02-033'));
+  const dob=await p.evaluate(()=>[...document.querySelectorAll('#sheet button[data-dob]')].map(b=>({i:b.dataset.dob,dis:b.disabled,t:b.textContent})));
+  ok(dob.length===4 && !dob[0].dis && dob[0].t.includes('エナ 6') && !dob[1].dis && dob[3].dis,'HB02-033: 手札のメニューに、隣り合うラインの組ごとのダブルオーバービートのボタンが出る（2体のコストの合計 2＋2 → エナ 6。片方が空の組は押せない） '+JSON.stringify(dob));
+  await click('button[data-dob="0"]');
+  ok((await q()).includes('ダブルオーバービート') && (await q()).includes('10 − 「雷獣 レオ」のコスト 2 − 「すやすやジャンボ」のコスト 2 ＝ 6'),'HB02-033: 支払う枚数は 10 −（2体のコストの合計）');
+  await ans(0); await wait(300);
+  s=await S();
+  const L0=s.players[0].line.map(st=>st.map(c=>c.key).join('>'));
+  ok(L0[0]==='HD02-009>HB01-001>HB02-033' && L0[1]==='HD01-005' && L0[2]==='HD02-001' && L0[3]==='' && L0[4]==='','HB02-033: 第1ライン（若いライン）の束が上、その上にレオジン。空いたラインは後ろを詰める '+JSON.stringify(L0));
+  ok(s.players[0].ena.every(e=>e.turned) && !s.players[0].hand.some(c=>c.key==='HB02-033'),'HB02-033: エナ6枚を使用済みにして出す');
+  ok(!s.players[0].line[0][0].turned && !s.players[0].line[0][1].turned,'HB02-033: 重ねられた2体とも、ダウン状態を解除する（オーバービートされたものとして扱う）');
+  ok(s.players[0].hand.length===1 && (await log()).includes('すやすやジャンボ'),'HB02-033: 重ねられたもう1体（すやすやジャンボ）の「オーバービートされるとき」も発動する（ダウンしていたので1枚引く）');
   await close();
-  await setup({line:[['HB01-001'],['HB02-033']], heart:H5},{line:[['HD01-001'],['HD01-001']], heart:H5});
-  await battle();
-  await choose('持っていない');
-  ok((await log()).includes('受けるダメージ：1'),'HB02-033: 「持っていない」→ 1ダメージ');
+  // ダブルオーバービートで出たラウンド中、自分の他のホロビトのうち、種族に「ファミリー」を含むものはダブルダメージを得る
+  ok((await badges(0,0)).includes('ダブルオーバービートで出た'),'HB02-033: ダブルオーバービートで出た印');
+  ok((await badges(0,1)).includes('ダブルダメージ') && !(await badges(0,2)).includes('ダブルダメージ'),'HB02-033: フウガ・ファミリーのホロビトはダブルダメージを得る。スザク・ブラッドは得ない');
+  ok(await p.evaluate(()=>aiDD(state.players[0].line[1][0]))===2,'HB02-033: 得たダブルダメージは、バトルのダメージの計算でも数える');
+  await p.evaluate(()=>{ state.round++; render(); });
+  ok(!(await badges(0,1)).includes('ダブルダメージ') && !(await badges(0,0)).includes('ダブルオーバービートで出た'),'HB02-033: 次のラウンドには得ていない');
+  // 出せない組: 合計がコスト未満でない（7＋3＝10）／オーバービートできないホロビト（弾合 ダンゾウ）
+  await setup({hand:['HB02-033'], line:[['HD01-017'],['HD01-005'],['PR-010']], ena:R6, heart:H5},{heart:H5});
+  await tap(await inZone(0,'hand','HB02-033'));
+  const dob2=await p.evaluate(()=>[...document.querySelectorAll('#sheet button[data-dob]')].map(b=>b.disabled));
+  const why2=await sheet();
+  ok(dob2[0] && dob2[1] && why2.includes('コスト 10 未満でないと出せません') && why2.includes('弾合 ダンゾウ」には、オーバービートできません'),'HB02-033: 2体のコストの合計が10以上の組と、オーバービートできないホロビトがいる組は押せない');
   await close();
-  // このカードがいなければ聞かない
-  await setup({line:[['HB01-001']], heart:H5},{line:[['HD01-001']], heart:H5});
-  await battle();
-  ok(!(await q()).includes('ダブルオーバービート') && (await log()).includes('受けるダメージ：1'),'HB02-033 がいなければ聞かずに1ダメージ');
+  // 手札にあるふつうのホロビトには、ダブルオーバービートのボタンは出ない
+  await setup({hand:['HD01-017'], line:[['HB01-001'],['HD01-001']], ena:R6, heart:H5},{heart:H5});
+  await tap(await inZone(0,'hand','HD01-017'));
+  ok(!(await p.$('#sheet button[data-dob]')),'ダブルオーバービートを持たないカードには、ボタンを出さない');
   await close();
 
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));

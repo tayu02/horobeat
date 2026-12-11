@@ -787,6 +787,7 @@ function moveCard(uid, pi, zone, idx, toBottom){
   f.list.splice(f.idx, 1);
   // ラインを離れたホロビトの「使ったワザ」の記録と、手札・山札に戻ったワザの「使ったホロビト」の記録は消す
   if (zone !== "line"){ delete f.card.wazaUsed; delete f.card.boostUsed; }
+  delete f.card.dobRound;
   if (zone === "hand" || zone === "deck") delete f.card.usedBy;
   if (zone === "deck" && !toBottom) dst.unshift(f.card); else dst.push(f.card);
 }
@@ -1895,8 +1896,8 @@ var PART_FX = {
   // ---- キーワード ----
   double_damage:           { how:"表示", why:"印を付ける。バトルに勝ったとき、相手プレイヤーへのダメージを2にする。2ダメージは1ダメージを2回（遊び方動画）。1回ずつ、そのときの重なりの一番上のハートに入れる", badge:function(){ return "ダブルダメージ"; } },
   triple_damage:           { how:"表示", why:"印を付ける。バトルに勝ったとき、相手プレイヤーへのダメージを3にする（印字「1ではなく3ダメージ」）。ダブルダメージと同じく1ダメージずつ入れる。ダブルダメージも同時に持つときにどちらが働くかは資料にないため、そのときは聞く", badge:function(){ return "トリプルダメージ"; } },
-  double_overbeat:         { how:"手動", why:"隣り合う2体の重ね方・空いたラインの扱い・コストと色の条件・トリガーで使えるかが資料にないため、未実装（→ rules_guess.md B-4）。盤面の手動操作で行う" },
-  double_overbeat_round_family_double_damage: { how:"手動", why:"ダブルオーバービートが未実装で、「他のファミリー」の範囲も資料にないため、未実装（→ rules_guess.md B-4、A-25）。バトルで勝ったときのダブルダメージの判定は、持っているかを聞く" },
+  double_overbeat:         { how:"自動", why:"手札のカードのメニューに「ダブルオーバービート」のボタンを出す。資料にないところは依頼者の判断（2026-12-11。→ rules_guess.md B-4）で動かす: 自分の隣り合うライン2つの一番上のホロビトを、若いラインの束が上になるように重ね、空いたラインは後ろのラインを詰める。出せるのは2体のコストの合計が出すホロビトのコスト未満のときで、支払うエナは差（1以上）。色の条件はふつうのオーバービートと同じ（エナか、重ねる2体のどちらかの色）。重ねられた2体はオーバービートされたものとして扱う。トリガーで出すときは使えない" },
+  double_overbeat_round_family_double_damage: { how:"自動", why:"ダブルオーバービートで出たラウンドを記録し、そのラウンド中、このカードが自分のラインの一番上にいる間、自分の他のホロビトのうち種族に「ファミリー」を含むものに「ダブルダメージ」の印を付ける（依頼者の判断 2026-12-11。→ rules_guess.md B-4、A-25）" },
   double_damage_no_wo:     { how:"表示", why:"ダブルダメージ。説明文が「2ダメージ与える」と印字されている刷り。扱いは double_damage と同じ", badge:function(){ return "ダブルダメージ"; } },
   barrier:                 { how:"表示", why:"印を付ける。バトルに負けたとき、プレイヤーが受けるダメージをその数だけ減らす（ホロビトが受けるダメージは減らない。手引書）", badge:function(a){ return a.n + "バリア"; } },
   kyomei:                  { how:"自動", why:"種族はカード名の下の行（手引書③）。ワザを使ったラインのホロビトの種族が、指定の文字列を含んでいれば満たす（総合ルール 9.9.2「その種族に〇〇を含んでいれば」）。種族が読めていなければ聞く",
@@ -2082,6 +2083,8 @@ function fxBadges(){
         (contEval(x, ab) || []).forEach(function(i){
           if (i.st === "on" || i.st === "q") b.push({ t:i.t + (i.st === "q" ? "?" : ""), cls:i.st }); });
       });
+      dobGrantItems(c).forEach(function(i){ b.push({ t:i.t + (i.st === "q" ? "?" : ""), cls:i.st }); });
+      if (dobGranterOf(c)) b.push({ t:"ダブルオーバービートで出た", cls:"on" });
       if (b.length) out[c.uid] = b;
     });
   });
@@ -2224,31 +2227,34 @@ function triggersOf(card, event, why, test){
 // 「オーバービートされるとき、ダウンしているなら」（HD02-009）を処理し終えてから行う
 // keep: 直前の記録（コストの支払いなど）を消さずに続ける
 // done: すべて終えたあとに呼ぶ（バトル中のトリガーで出したとき、続きを進めるため）
-function fxAfterMove(uid, before, keep, done){
+// more: ほかにオーバービートされたホロビト（ダブルオーバービートで重ねたもう1体）
+function fxAfterMove(uid, before, keep, done, more){
   var f = findCard(uid); if (!f) return done && done();
   var c = f.card, loc = locOf(c), q = [], under = null;
   var fromOut = loc && loc.zone === "line" && before && before.zone !== "line" && c.up && isHolo(c);
   if (fromOut && loc.pos > 0){ var u = loc.stack[loc.pos - 1]; if (u.up && isHolo(u)) under = u; }
+  var unders = (under ? [under] : []).concat(fromOut ? (more || []) : []);
   var release = function(){
-    if (under && under.turned){
-      under.turned = false;
-      fxLog(nm(under) + " はオーバービートされたため、ダウン状態を解除した（入門⑫）");
-    }
+    unders.forEach(function(u){
+      if (!u.turned) return;
+      u.turned = false;
+      fxLog(nm(u) + " はオーバービートされたため、ダウン状態を解除した（入門⑫）");
+    });
     render();
     if (done) done();
   };
   if (fxOn() && fromOut){
     q = q.concat(triggersOf(c, "entered", "ラインに出た"));
-    if (under){
-      q = q.concat(triggersOf(under, "overbeaten", "オーバービートされた"));
+    var od = cardDef(c);
+    unders.forEach(function(u){
+      q = q.concat(triggersOf(u, "overbeaten", "オーバービートされた"));
       // 「《カード名》以外にオーバービートされたとき」（HB01-055）。重ねたカードの名前で判定する
-      var od = cardDef(c);
-      q = q.concat(triggersOf(under, "overbeaten_by_other",
+      q = q.concat(triggersOf(u, "overbeaten_by_other",
         function(a){ return "《" + a.name + "》以外にオーバービートされた"; },
         function(a){ return !od || od.name !== a.name; }));
-    }
+    });
   }
-  if (!q.length){ if (under && under.turned && !keep) fxClear(); return release(); }
+  if (!q.length){ if (unders.some(function(u){ return u.turned; }) && !keep) fxClear(); return release(); }
   snap(); if (!keep) fxClear(); runQueue(q, release);
 }
 // 向きを変えたあとに呼ぶ。ラインの束の一番上のホロビトが縦から横（ダウン。§9-1）になったとき。
@@ -2465,6 +2471,67 @@ function playFromHand(uid, pi, idx, auto){
   // AI: おすすめの払い方で（必要な色を1枚含め、残りはほかの色から）
   if (auto){ var plan = payPlan(pi, pc.need, d.color_mark, srcCol); if (plan.def) return placed(plan.def); }
   askPay(pi, pc.need, d.color_mark, srcCol, how + "（" + d.color_mark + "）。", T, placed, cancel, "支払って出す");
+}
+
+// ---- ダブルオーバービート（雷雷双重 レオジン HB02-033）----
+// 印字: 隣り合うラインにいるホロビト2体を重ね、そのコストの合計だけ減らして、どちらかのラインにオーバービートで出してもよい。
+// 資料にないところは依頼者の判断（2026-12-11。rules_guess.md B-4）: 若いラインの束が上／空いたラインは詰める（どちらのラインに出しても同じ形になる）／
+// 2体のコストの合計が出すホロビトのコスト未満のときだけ（支払いが0になる出し方はできない）／色はふつうのオーバービートと同じ／自分のホロビトだけ／トリガーでは使えない
+function canDob(card){ return !!card && card.up && hasKeywordPart(card, "double_overbeat"); }
+// 第 i・第 i+1 ラインの2体に重ねられるか。{ can, why, need, a, b, ca, cb }
+function dobVerdict(card, pi, i){
+  var d = cardDef(card), L = state.players[pi].line, have = untappedEna(pi).length;
+  var a = L[i] && L[i][L[i].length - 1], b = L[i + 1] && L[i + 1][L[i + 1].length - 1];
+  var r = { i:i, a:a, b:b, can:false };
+  if (!d || typeof d.cost !== "number"){ r.why = "このカードのコストが印字から読めていません"; return r; }
+  if (!a || !b){ r.why = "第" + (i + 1) + "・第" + (i + 2) + "ラインの両方にホロビトがいる必要があります"; return r; }
+  var ad = a.up ? cardDef(a) : null, bd = b.up ? cardDef(b) : null;
+  if (!ad || !bd || ad.type !== "ホロビト" || bd.type !== "ホロビト"){ r.why = "重ねる2枚のどちらかがホロビトではないか、裏向き・未確定のカードです"; return r; }
+  var nobs = [noOverbeatSt(a), noOverbeatSt(b)];
+  if (nobs.indexOf("on") >= 0){ r.why = "「" + (nobs[0] === "on" ? ad : bd).name + "」には、オーバービートできません（印字の効果）"; return r; }
+  if (nobs[0] !== "off" || nobs[1] !== "off"){ r.why = "「オーバービートされない」を満たしているか判定できないカードがいます"; return r; }
+  r.ca = curCost(a); r.cb = curCost(b);
+  if (r.ca === null || r.cb === null){ r.why = "重ねる2体のコストが分からないため、支払う枚数を計算できません"; return r; }
+  var sum = r.ca + r.cb;
+  if (sum >= d.cost){ r.why = "2体のコストの合計（" + r.ca + "＋" + r.cb + "＝" + sum + "）が、このカードのコスト " + d.cost + " 未満でないと出せません（依頼者の判断）"; return r; }
+  r.need = d.cost - sum;
+  if (r.need > have){ r.why = "エナ " + r.need + " 枚が必要ですが、未使用のエナが " + have + " 枚しかありません"; return r; }
+  r.src = (colorOf(a) === d.color_mark || colorOf(b) === d.color_mark) ? d.color_mark : null;
+  if (!colorPayable(pi, r.need, d.color_mark, r.src)){ r.why = "未使用のエナに" + d.color_mark + "がなく、重ねる2体も" + d.color_mark + "ではありません（総合ルール 7.2.2.1）"; return r; }
+  r.can = true;
+  return r;
+}
+function dobVerdicts(card, pi){
+  var out = [];
+  if (selfEffectArgs(card.key, "no_overbeat_from_hand")) return out;
+  for (var i = 0; i + 1 < LINE_COUNT; i++) out.push(dobVerdict(card, pi, i));
+  return out;
+}
+// 手札から、第 i・第 i+1 ラインの2体の上にダブルオーバービートで出す。auto: AI など（おすすめの払い方で）
+function doubleOverbeat(uid, pi, i, auto){
+  var f = findCard(uid); if (!f) return;
+  var c = f.card, d = cardDef(c), before = zoneOfCard(c), T = "コストの支払い（ダブルオーバービート）";
+  var cancel = function(){ fxClear(); fxLog("「" + nm(c) + "」を出すのをやめた"); render(); };
+  var pw = playPhaseWhy(pi);
+  if (pw){ fxClear(); fxLog("使えない：「" + nm(c) + "」は出せません。" + pw + "。"); render(); return; }
+  var v = dobVerdict(c, pi, i);
+  if (!v.can){ fxClear(); fxLog("使えない：「" + nm(c) + "」は第" + (i + 1) + "・第" + (i + 2) + "ラインにダブルオーバービートで出せません。" + v.why + "。"); render(); return; }
+  var how = "ダブルオーバービート：コスト " + d.cost + " − 「" + nm(v.a) + "」のコスト " + v.ca + " − 「" + nm(v.b) + "」のコスト " + v.cb + " ＝ " + v.need;
+  var placed = function(list){
+    snap(); fxClear(); list.forEach(function(e){ e.turned = true; });
+    var L = state.players[pi].line, moved = [];
+    // 若いライン（第 i ライン）の束が上。空いたラインは、後ろのラインを詰める（依頼者の判断）
+    L.splice(i, 2, L[i + 1].concat(L[i])); L.push([]);
+    for (var k = i + 1; k < LINE_COUNT; k++) if (L[k].length) moved.push("第" + (k + 2) + "→第" + (k + 1));
+    moveCard(uid, pi, "line", i, false); c.dobRound = state.round;
+    state.players[pi].mainStarted = true;
+    fxLog("「" + nm(c) + "」を、第" + (i + 1) + "ラインの「" + nm(v.a) + "」と第" + (i + 2) + "ラインの「" + nm(v.b) + "」を重ねた上に、ダブルオーバービートで第" + (i + 1) + "ラインに出した（" + how +
+      (list.length ? "。エナ " + list.map(nm).join("・") + " を使用済みにした" : "") + "）");
+    fxLog("空いたラインを詰めた" + (moved.length ? "（" + moved.join("・") + "）" : "") + "（依頼者の判断。rules_guess.md B-4）");
+    render(); fxAfterMove(uid, before, true, null, [v.b]);
+  };
+  if (auto){ var plan = payPlan(pi, v.need, d.color_mark, v.src); if (plan.def) return placed(plan.def); }
+  askPay(pi, v.need, d.color_mark, v.src, how + "（" + d.color_mark + "）。", T, placed, cancel, "支払って出す");
 }
 
 // ---- エナチャージ（確定: 手引書 召喚フェイズ）----
@@ -3054,6 +3121,7 @@ function stOfBadge(card, re){
   absOf(card).forEach(function(ab){
     (contEval(ctxOf(card), ab) || []).forEach(function(i){ var m = re.exec(i.t); if (m && rank[i.st] > rank[st]){ st = i.st; n = +(m[1] || 0); } });
   });
+  dobGrantItems(card).forEach(function(i){ var m = re.exec(i.t); if (m && rank[i.st] > rank[st]){ st = i.st; n = +(m[1] || 0); } });
   return { st:st, n:n };
 }
 // 印字にダブルダメージ（キーワード、または「ダブルダメージを得る」）があるか
@@ -3074,14 +3142,21 @@ function hasKeywordPart(card, part){
   (function walk(list){ list.forEach(function(ab){ if (ab.keyword && refOf(ab.keyword).part === part) has = true; walk(subsOf(ab)); }); })(absOf(card));
   return has;
 }
-// 自分の場（ラインの一番上）に「ダブルオーバービートで出たラウンド中、他のファミリーのホロビトはダブルダメージを得る」を持つ、W 以外のホロビトがいるか
-function familyDDGranter(pi, W){
-  var g = null;
-  for (var i = 0; i < state.players[pi].line.length && !g; i++){
-    var t = lineTop(pi, i);
-    if (t && (!W || t.uid !== W.uid) && absOf(t).some(function(ab){ return (ab.effects || []).some(function(e){ return refOf(e).part === "double_overbeat_round_family_double_damage"; }); })) g = t;
-  }
-  return g;
+// ダブルオーバービートで出たラウンド中、自分の他のファミリーのホロビトはダブルダメージを得る（HB02-033）。
+// 自分のラインの一番上に、このラウンドにダブルオーバービートで出たそのカードがいるとき、種族に「ファミリー」を含むホロビトに付ける（依頼者の判断 2026-12-11）。
+// 種族が読めていないカードは「?」。怪封戦では全てのホロビトが全ての種族を持つので付く
+function dobGranterOf(g){
+  return g && g.dobRound === state.round && absOf(g).some(function(ab){
+    return (ab.effects || []).some(function(e){ return refOf(e).part === "double_overbeat_round_family_double_damage"; }); });
+}
+function dobGrantItems(card){
+  if (!card || !card.up || !isHolo(card)) return [];
+  var loc = locOf(card); if (!loc || loc.zone !== "line" || !loc.top) return [];
+  var on = state.players[loc.pi].line.some(function(st){ var g = st[st.length - 1]; return g && g.uid !== card.uid && dobGranterOf(g); });
+  if (!on) return [];
+  var d = cardDef(card), fam = d && d.family;
+  var st = kaifu() ? "on" : (!fam || fam === "unknown") ? "q" : String(fam).indexOf("ファミリー") >= 0 ? "on" : "off";
+  return st === "off" ? [] : [{ t:"ダブルダメージ", st:st }];
 }
 // 負けたプレイヤーへのダメージ（1。ダブルダメージなら2。トリプルダメージなら3。ワザの「ダメージを+N」は聞いて足す。1バリアで減らす）
 // calcOnly: 計算だけして（state.battle.dmg に残して）next。ホロビトへのダメージより前に計算する（総合ルール 6.3.2.9）
@@ -3093,11 +3168,6 @@ function playerDamage(p, next, calcOnly){
     if (!W) return tri();
     var s = battler(w) ? stOfBadge(W, /^ダブルダメージ$/) : { st: hasDoubleDamage(W) ? "q" : "off" };
     if (s.st === "on"){ dd = true; return tri(); }
-    var g = s.st === "off" && familyDDGranter(w, W);
-    if (g)
-      return askOnce("dd", "自分の場に「" + nm(g) + "」がいます。「" + nm(g) + "」がこのラウンドにダブルオーバービートで出たなら、自分の他のファミリーのホロビトはダブルダメージを得ます。" +
-        "ダブルオーバービートで出たかはシミュレーターでは記録しておらず、「他のファミリー」の範囲も資料にありません（→ rules_guess.md B-4）。勝った「" + nm(W) + "」はダブルダメージを持っているとして扱いますか？",
-        "持っている（2ダメージ）", "持っていない（1ダメージ）", function(y){ dd = y; tri(); });
     if (s.st === "off") return tri();
     askOnce("dd", "勝った「" + nm(W) + "」がダブルダメージを持っているか判定できません。持っているとして扱いますか？",
       "持っている（2ダメージ）", "持っていない（1ダメージ）", function(y){ dd = y; tri(); });
@@ -5705,6 +5775,17 @@ function destHTML(uid, pi){
     b += '<button data-tab="0" data-cid="' + uid + '" class="' + (pi===0?"on":"") + '">自分の場へ</button>';
     b += '<button data-tab="1" data-cid="' + uid + '" class="' + (pi===1?"on":"") + '">相手の場へ</button></div>';
   }
+  // ダブルオーバービート（HB02-033）: 隣り合うライン2つの組ごとにボタンを出す
+  if (c && loc && loc.zone === "hand" && pi === c.owner && isHolo(c) && canDob(c) && !playPhaseWhy(pi)){
+    var dvs = dobVerdicts(c, pi), dwhy = [];
+    b += '<div class="costnote">ダブルオーバービート：隣り合うライン2つの一番上のホロビトを重ねて、その上に出します（若いラインが上・空いたラインは詰める。依頼者の判断）</div><div class="sgrid c2" style="margin-bottom:6px">';
+    dvs.forEach(function(v){
+      if (!v.can && dwhy.indexOf(v.why) < 0 && v.a && v.b) dwhy.push(v.why);
+      b += '<button data-dob="' + v.i + '" data-cid="' + uid + '"' + (v.can ? "" : " disabled") + '>第' + (v.i + 1) + '・第' + (v.i + 2) + 'ライン<small class="lnsub">' + (v.can ? "ダブル・エナ " + v.need : "使えない") + '</small></button>';
+    });
+    b += '</div>';
+    if (dwhy.length) b += '<div class="lnwhy">' + dwhy.map(function(w){ return "押せない組：" + esc(w); }).join("<br>") + '</div>';
+  }
   b += '<div class="sgrid">';
   var lineWhy = [];   // 押せないラインの理由（同じ理由はまとめて、ボタンの下に出す）
   var play = c && loc && loc.zone === "hand" && pi === c.owner && c.up && isHolo(c) && d;
@@ -5860,6 +5941,12 @@ sheetEl.addEventListener("click", function(e){
   if (ds.wzclr){ snap(); var fw = findCard(ds.wzclr); if (fw) delete fw.card.wazaUsed; closeSheet(); render(); return; }
   if (ds.tg){ snap(); var f1 = findCard(ds.tg), was = f1 && f1.card.turned; if (f1) f1.card.turned = !f1.card.turned; closeSheet(); render(); if (f1) fxAfterTurn(ds.tg, was); return; }
   if (ds.fl){ snap(); var f2 = findCard(ds.fl); if (f2) f2.card.up = !f2.card.up; closeSheet(); render(); return; }
+  if (ds.dob !== undefined){
+    var lk2 = sheetForce ? "" : lockOf(sheetPi);
+    closeSheet();
+    if (lk2){ fxClear(); fxLog("使えない：" + lk2); render(); return; }
+    doubleOverbeat(ds.cid, sheetPi, parseInt(ds.dob, 10)); return;
+  }
   if (ds.mv){
     var fm = findCard(ds.cid), before = fm ? zoneOfCard(fm.card) : null;
     var lk = sheetForce ? "" : lockOf(sheetPi) || (before && lockOf(before.pi));
