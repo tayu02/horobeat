@@ -4714,11 +4714,13 @@ function aiSummonStep(pi){
   }
   var mv = aiNormal(pi) ? aiPlanPlay(pi) : aiBestPlay(pi);
   if (mv){
-    var k = mv.c.uid + "@" + mv.idx;
+    var k = mv.c.uid + "@" + (mv.dob ? "dob" : "") + mv.idx;
     if (m.bad[k]){ mv = null; }
     else {
       m.bad[k] = true;   // 同じ出し方を2回試さない（出せなかったときに同じ手を繰り返さないため）
-      aiSay(pi, mv.why); playFromHand(mv.c.uid, pi, mv.idx, true); return;
+      aiSay(pi, mv.why);
+      if (mv.dob) doubleOverbeat(mv.c.uid, pi, mv.idx, true); else playFromHand(mv.c.uid, pi, mv.idx, true);
+      return;
     }
   }
   var known = P.hand.filter(aiKnown).length;
@@ -4760,10 +4762,16 @@ function aiPlays(pi){
       if (v.pc.need > 0 && !aiCanPay(pi, d, v.pc.need, v.pc.mode === "over" ? v.pc.ucol : null)) continue;
       out.push({ c:c, idx:i, top:lineTop(pi, i), need:v.pc.need });
     }
+    // ダブルオーバービート（HB02-033。依頼者の判断 2026-12-11 で動かす。rules_guess.md B-4）
+    if (canDob(c)) dobVerdicts(c, pi).forEach(function(v){
+      if (!v.can || m.bad[c.uid + "@dob" + v.i] || !aiCanPay(pi, d, v.need, v.src)) return;
+      out.push({ c:c, idx:v.i, dob:true, top:v.a, top2:v.b, need:v.need });
+    });
   });
   return out;
 }
 function aiPlayWhy(mv){
+  if (mv.dob) return "「" + nm(mv.c) + "」を、第" + (mv.idx + 1) + "ラインの「" + nm(mv.top) + "」と第" + (mv.idx + 2) + "ラインの「" + nm(mv.top2) + "」を重ねた上に、ダブルオーバービートで出す（エナ " + mv.need + " 枚）";
   return "「" + nm(mv.c) + "」を第" + (mv.idx + 1) + "ラインに" + (mv.top ? "「" + nm(mv.top) + "」の上にオーバービートで出す" : "出す") + "（エナ " + mv.need + " 枚）";
 }
 // 「かんたん」: 出したあとのパワーの伸び。新しいラインは加点（ホロビトが多いほど有利。ティザー⑧・入門⑧）、
@@ -4775,6 +4783,8 @@ function aiBestPlay(pi){
     var score = pw - (mv.top ? aiPw(mv.top) : 0) - mv.need * 100;
     if (!mv.top) score += 3000;
     if (mv.top && mv.top.turned) score += 2000;
+    // ダブルオーバービート: もう1体の分のパワーも減り、ラインが1つ減る（新しいラインに出す加点の逆）
+    if (mv.dob) score += -aiPw(mv.top2) - 3000 + (mv.top2.turned ? 2000 : 0);
     if (front && aiPw(front) && pw > aiPw(front)) score += 1500;
     if (!best || score > best.score){ mv.score = score; best = mv; }
   });
@@ -4914,14 +4924,29 @@ function aiTry(pi, c, idx, fn){
   try { return fn(); }
   finally { st.pop(); src.splice(at, 0, c); c.up = keep.up; c.turned = keep.turned; if (under) under.turned = keep.ut; }
 }
+// ダブルオーバービートを仮にしてみて数え、すぐ元に戻す（若いラインの束が上・空いたラインは詰める。doubleOverbeat と同じ形）
+function aiTryDob(pi, mv, fn){
+  var c = mv.c, src = findCard(c.uid).list, at = src.indexOf(c), L = state.players[pi].line, saved = L.slice(), i = mv.idx;
+  var keep = { up:c.up, turned:c.turned, dr:c.dobRound, at:mv.top.turned, bt:mv.top2.turned };
+  src.splice(at, 1);
+  L.splice(i, 2, L[i + 1].concat(L[i], [c])); L.push([]);
+  c.up = true; c.turned = false; c.dobRound = state.round; mv.top.turned = false; mv.top2.turned = false;
+  try { return fn(); }
+  finally {
+    L.length = 0; saved.forEach(function(st){ L.push(st); });
+    src.splice(at, 0, c); c.up = keep.up; c.turned = keep.turned; mv.top.turned = keep.at; mv.top2.turned = keep.bt;
+    if (keep.dr === undefined) delete c.dobRound; else c.dobRound = keep.dr;
+  }
+}
 function aiResp(pi){ return state.phase === 0 && state.first === pi; }   // 自分が先手の召喚フェイズ: このあと相手が出せる
 // 「ふつう」: 出したときの見通しの伸び（出たときの効果、下になるホロビトの「オーバービートされるとき」の効果を含む）から、
 // 使うエナの分（エナドローで引けなくなる枚数）を引いて、いちばん伸びる出し方。伸びなければ出さない
 function aiPlanPlay(pi){
   var W = aiW(pi), resp = aiResp(pi), base = aiValue(pi, 0, resp), best = null;
   aiPlays(pi).forEach(function(mv){
-    var ov = mv.top ? aiFxVal(mv.top, "overbeaten", W) : 0;   // 重ねる前の状態で数える（HD02-009「ダウンしているなら」）
-    var val = aiTry(pi, mv.c, mv.idx, function(){ return aiValue(pi, 0, resp) + aiFxVal(mv.c, "entered", W); });
+    var ov = (mv.top ? aiFxVal(mv.top, "overbeaten", W) : 0) + (mv.top2 ? aiFxVal(mv.top2, "overbeaten", W) : 0);   // 重ねる前の状態で数える（HD02-009「ダウンしているなら」）
+    var after = function(){ return aiValue(pi, 0, resp) + aiFxVal(mv.c, "entered", W); };
+    var val = mv.dob ? aiTryDob(pi, mv, after) : aiTry(pi, mv.c, mv.idx, after);
     mv.gain = val + ov - base - mv.need * W.draw;
     if (!best || mv.gain > best.gain) best = mv;
   });

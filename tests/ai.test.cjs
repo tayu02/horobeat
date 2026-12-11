@@ -99,6 +99,22 @@ async function run(label, viewport, touch, full){
   s=await S();
   ok(s.players[1].line[2].length===2 && top(s,1,2).key==='HD02-004' && !s.players[1].line[2][0].turned,'ラインが埋まっていれば、ダウンしているホロビト（第3ライン）の上にオーバービートし、ダウンが解ける');
   ok((await log()).includes('第3ラインに「すやすやジャンボ」の上にオーバービートで出す'),'記録: どのラインのどのホロビトに重ねたか');
+  // ---- 4b. ダブルオーバービート（HB02-033。依頼者の判断 2026-12-11 で動かす。依頼者の指示「使えていいですよ」で AI も使う）----
+  // ラインが埋まっていて、ふつうのオーバービートはエナが足りない（10−2＝8 > 6）。ダブルオーバービートなら出せる
+  const R6=['HD01-001','HD01-001','HD01-001','HD01-001','HD01-001','HD01-001'];
+  await setup({},{hand:['HB02-033'], ena:R6, line:[['HD01-001'],['HB01-001'],['HD01-005'],['HD01-005'],['HD01-001']], flags:{enaCharged:true}},{phase:0,first:1});
+  ok(await until(()=>state.phase===1,6000),'AI が召喚フェイズを終える');
+  s=await S();
+  const dobL=s.players[1].line.map(st=>st.map(c=>c.key));
+  const dobAt=dobL.findIndex(st=>st[st.length-1]==='HB02-033');
+  ok(dobAt>=0 && dobL[dobAt].length===3 && !dobL[4].length && !s.players[1].hand.length,'AI: ダブルオーバービートで出す（2体を重ね、空いたラインを詰める） '+JSON.stringify(dobL));
+  ok((await log()).includes('ダブルオーバービートで出す') && s.players[1].ena.filter(c=>c.turned).length===10-dobL[dobAt].slice(0,2).reduce((n,k)=>n+({'HD01-001':2,'HB01-001':2,'HD01-005':3})[k],0),'AI: 記録に残り、エナは 10 −（2体のコストの合計）枚だけ使う');
+  await pickAi('normal');
+  await setup({},{hand:['HB02-033'], ena:R6, line:[['HD01-001'],['HB01-001'],['HD01-005'],['HD01-005'],['HD01-001']], flags:{enaCharged:true}},{phase:0,first:1});
+  ok(await until(()=>state.phase===1,6000),'「ふつう」の AI も召喚フェイズを終える');
+  s=await S();
+  ok(s.players[1].line.some(st=>st.length===3 && st[2].key==='HB02-033') && !s.players[1].line[4].length,'「ふつう」: 仮に重ねて見通しを数え、ダブルオーバービートで出す');
+  await pickAi('easy');
 
   // ---- 5. バトル: ワザ・ブースト（AI が先手なので先に使う）----
   // 4000 対 4000: 上回れるもののうち、いちばん安いもの（ブースト 1エナ +2000）を使う
