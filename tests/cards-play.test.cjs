@@ -1463,6 +1463,34 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok((await S()).players[0].line[0][0].turned && (await log()).includes('満たさない'),'HB02-093: ダウンしているハートがなければ発動しない（このホロビトも回復しない）');
   await close();
 
+  // HB02-028 合術 電撃決魂: 使ったとき、自分は手札をすべて捨てる／エナ詠み⑤（赤）: このワザのパワーを+2000する
+  await setup({hand:['HB02-028','HD01-001','HD02-001'], line:[['HB01-001']], ena:[R(),R(),R(),R(),R()], heart:H5},{line:[['HD01-017']], heart:H5});
+  await battle();
+  await choose('電撃決魂');
+  s=await S(); let L28=await log();
+  ok(!s.players[0].hand.length && s.players[0].grave.some(c=>c.key==='HD01-001') && s.players[0].grave.some(c=>c.key==='HD02-001'),'HB02-028: 使ったとき、手札（2枚）をすべて捨てる（墓地へ）');
+  ok(L28.includes('自分 10000'),'HB02-028: 赤のエナ5枚 → エナ詠み⑤を満たし、4000＋4000＋2000＝10000 '+L28.slice(-300));
+  await setup({hand:['HB02-028'], line:[['HB01-001']], ena:[R(),R(),R(),R()], heart:H5},{line:[['HD01-017']], heart:H5});
+  await battle();
+  await choose('電撃決魂');
+  ok((await log()).includes('自分 8000'),'HB02-028: 赤のエナ4枚ならエナ詠みを満たさず、4000＋4000＝8000');
+
+  // HB02-029 合術 無傷息災: 共鳴：マボロシ。使ったとき、自分のホロビト1体を選び、そのホロビトと自分のハートを回復する。その後、自分の赤のエナを1枚選び、未使用に戻す
+  await setup({hand:['HB02-029'], line:[['HB01-031'],[{k:'HB01-001',turned:true}]], ena:[R(),R(),R()], heart:[{k:'HD01-001',up:false,turned:true},{k:'HD01-001',up:false}]},{line:[['HD01-001']], heart:H5});
+  await battle();
+  await choose('無傷息災');
+  pk=await picks(); s=await S();
+  ok(pk.length===2 && !(await q()).includes('種族'),'HB02-029: 妖狐 七尾（マボロシ・コミューン）が使ったので共鳴を満たし、自分のホロビトを選ばせる');
+  await tap(s.players[0].line[1][0].uid);
+  s=await S();
+  ok(!s.players[0].line[1][0].turned && s.players[0].heart.every(c=>!c.turned),'HB02-029: 選んだホロビト（ダウンしていた雷獣 レオ）と、自分のダウンしているハートを回復する');
+  pk=await picks();
+  ok(pk.length===3,'HB02-029: その後、自分の赤のエナを選ばせる');
+  await tap(pk.find(u=>s.players[0].ena.find(c=>c.uid===u).turned));
+  s=await S();
+  ok(s.players[0].ena.filter(c=>!c.turned).length===2,'HB02-029: 選んだ赤のエナ（使用済み）を未使用に戻す（支払った2枚のうち1枚が戻る）');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();

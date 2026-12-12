@@ -2326,6 +2326,86 @@
       ]
     }
   ],
+  "HB02-028": [
+    {
+      "trigger": {
+        "subject": "this_waza",
+        "particle": "を",
+        "event": "used"
+      },
+      "effects": [
+        "discard_all_hand"
+      ]
+    },
+    {
+      "keyword": {
+        "part": "ena_yomi",
+        "args": {
+          "n": 5,
+          "color": "赤",
+          "subject": "このワザ"
+        }
+      },
+      "sub": [
+        {
+          "effects": [
+            {
+              "part": "power_plus",
+              "args": {
+                "target": "このワザ",
+                "n": 2000
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "HB02-029": [
+    {
+      "keyword": {
+        "part": "kyomei",
+        "args": {
+          "tribe": "マボロシ"
+        }
+      },
+      "sub": [
+        {
+          "trigger": {
+            "subject": "this_waza",
+            "particle": "を",
+            "event": "used"
+          },
+          "effects": [
+            {
+              "part": "select_own_holobito_n",
+              "args": {
+                "n": 1
+              }
+            },
+            {
+              "part": "recover",
+              "args": {
+                "target": "そのホロビトと自分のハート"
+              },
+              "then": "。"
+            },
+            {
+              "part": "select_own",
+              "args": {
+                "color": "赤",
+                "what": "エナ",
+                "n": 1,
+                "unit": "枚"
+              },
+              "lead": "after_that"
+            },
+            "return_to_unused"
+          ]
+        }
+      ]
+    }
+  ],
   "HB02-033": [
     {
       "keyword": "double_overbeat"

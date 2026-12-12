@@ -650,6 +650,19 @@
       "role": "効果",
       "text": "自分の[{color}の]{what}を{n}{unit}まで選ぶ",
       "ren": "自分の[{color}の]{what}を{n}{unit}まで選び"
+    },
+    "discard_all_hand": {
+      "role": "効果",
+      "text": "自分は手札をすべて捨てる"
+    },
+    "select_own_holobito_n": {
+      "role": "効果",
+      "text": "自分のホロビト{n}体を選ぶ",
+      "ren": "自分のホロビト{n}体を選び"
+    },
+    "return_to_unused": {
+      "role": "効果",
+      "text": "未使用に戻す"
     }
   }
 }
