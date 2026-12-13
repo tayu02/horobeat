@@ -1491,6 +1491,63 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(s.players[0].ena.filter(c=>!c.turned).length===2,'HB02-029: 選んだ赤のエナ（使用済み）を未使用に戻す（支払った2枚のうち1枚が戻る）');
   await close();
 
+  // HB02-054 炊飯奇メシタケラ: エナ詠み③（緑）: 出たとき、このホロビトの下にカードが1枚以上あるなら、カードを1枚引く
+  const G3=['HD02-001','HD02-001','HD02-001'];
+  await setup({hand:['HB02-054'], line:[['HD01-001']], ena:G3});
+  await moveTo(await inZone(0,'hand','HB02-054'),'line',0);
+  s=await S();
+  ok(s.players[0].line[0].length===2 && s.players[0].hand.length===1 && s.players[0].deck.length===9,'HB02-054: オーバービートで出た（下にカードが1枚）→ 1枚引く');
+  await close();
+  await setup({hand:['HB02-054'], ena:G3});
+  await moveTo(await inZone(0,'hand','HB02-054'),'line',0);
+  ok((await S()).players[0].hand.length===0,'HB02-054: 下にカードがなければ引かない');
+  await close();
+  await setup({hand:['HB02-054'], line:[['HD01-001']], ena:['HD02-001','HD02-001']});
+  await moveTo(await inZone(0,'hand','HB02-054'),'line',0);
+  ok((await S()).players[0].hand.length===0,'HB02-054: 緑のエナが2枚ならエナ詠みを満たさず、引かない');
+  await close();
+
+  // HB02-057 投手 芝垣ナゲル: 召喚フェイズを終えたとき、このホロビトの下にあるカードの枚数が正面のホロビトより多いなら、相手プレイヤーに1ダメージ（トドメは刺せない）
+  await setup({line:[['HD01-001','HB02-057']], heart:H5},{line:[['HD01-001']], heart:H5});
+  await p.evaluate(()=>{ state.phase=0; state.first=0; render(); });
+  await p.click('#btnPhase'); await wait(600);
+  s=await S();
+  ok(s.players[1].heart[4].turned,'HB02-057: 下のカード1枚 ＞ 正面の0枚 → 相手プレイヤーに1ダメージ（一番上のハートがダウン）');
+  await close();
+  await setup({line:[['HD01-001','HB02-057']], heart:H5},{line:[['HD01-001','HD01-001']], heart:H5});
+  await p.evaluate(()=>{ state.phase=0; state.first=0; render(); });
+  await p.click('#btnPhase'); await wait(600);
+  ok((await S()).players[1].heart.every(c=>!c.turned),'HB02-057: 正面の下にも1枚あれば（同じ枚数）、ダメージを与えない');
+  await close();
+
+  // HB02-060 車合 オプティマンチュ: ダブルダメージ／バトルが終わったとき、このホロビトの下にあるカードを2枚選び、墓地に置いてもよい。そうしないなら、このホロビトに1ダメージ
+  await setup({line:[['HD01-001','HD02-001','HB02-060']]});
+  ok((await badges(0,0)).includes('ダブルダメージ'),'HB02-060: ダブルダメージの印');
+  await tap(await top(0,0)); await fxbtn('バトルが終わったとき');
+  ok((await q()).includes('墓地に置きますか'),'HB02-060: 下のカード2枚を墓地に置くか聞く（置かなくてもよい）');
+  await ans(0);
+  s=await S();
+  ok(s.players[0].line[0].length===1 && s.players[0].grave.length===2 && !s.players[0].line[0][0].turned,'HB02-060: 置いたら、このホロビトにダメージは与えない');
+  await close();
+  await setup({line:[['HD01-001','HD02-001','HB02-060']]});
+  await tap(await top(0,0)); await fxbtn('バトルが終わったとき');
+  await ans(1);
+  s=await S();
+  ok(s.players[0].line[0].length===3 && s.players[0].line[0][2].turned,'HB02-060: 置かなければ、このホロビトに1ダメージ（ダウン）');
+  await close();
+  await setup({line:[['HD01-001','HD02-003','HD02-001','HB02-060']]});
+  await tap(await top(0,0)); await fxbtn('バトルが終わったとき');
+  const o60=await opts();
+  ok(o60.slice(0,4).join()==='レオまる,つくものジャンボ,しなずいさま,置かない','HB02-060: 下に3枚あるときは、墓地に置くカードを1枚ずつ選ばせる（3枚＋「置かない」） '+JSON.stringify(o60));
+  await ans(0); await ans(0);
+  s=await S();
+  ok(s.players[0].line[0].length===2 && s.players[0].grave.length===2,'HB02-060: 選んだ2枚を墓地に置き、残りの1枚は下に残る');
+  await close();
+  await setup({line:[['HD01-001','HB02-060']]});
+  await tap(await top(0,0)); await fxbtn('バトルが終わったとき');
+  ok((await q()).includes('資料に書かれていません'),'HB02-060: 下が1枚しかないとき、置ける分だけ置いてよいかは資料にないので聞く');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();

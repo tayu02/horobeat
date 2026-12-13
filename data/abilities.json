@@ -2424,6 +2424,42 @@
       ]
     }
   ],
+  "HB02-054": [
+    {
+      "keyword": {
+        "part": "ena_yomi",
+        "args": {
+          "n": 3,
+          "color": "緑",
+          "subject": "このホロビト"
+        }
+      },
+      "sub": [
+        {
+          "trigger": {
+            "subject": "this_holobito",
+            "event": "entered"
+          },
+          "conditions": [
+            {
+              "part": "cards_under_ge",
+              "args": {
+                "n": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "part": "draw",
+              "args": {
+                "n": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "HB02-055": [
     {
       "keyword": {
@@ -2464,6 +2500,26 @@
       ]
     }
   ],
+  "HB02-057": [
+    {
+      "trigger": {
+        "subject": "self_player",
+        "event": "ended_summon_phase"
+      },
+      "conditions": [
+        "cards_under_more_than_front_short"
+      ],
+      "effects": [
+        {
+          "part": "damage_to_opponent",
+          "args": {
+            "n": 1
+          }
+        }
+      ],
+      "note": "note_no_finish"
+    }
+  ],
   "HB02-059": [
     {
       "keyword": "double_damage"
@@ -2485,6 +2541,35 @@
           "args": {
             "n": 1
           }
+        }
+      ]
+    }
+  ],
+  "HB02-060": [
+    {
+      "keyword": "double_damage"
+    },
+    {
+      "trigger": {
+        "subject": "this_holobito_battle",
+        "event": "ended"
+      },
+      "effects": [
+        {
+          "part": "may_select_under_to_grave",
+          "args": {
+            "n": 2
+          },
+          "then": "。"
+        },
+        {
+          "part": "damage_to_self",
+          "args": {
+            "n": 1
+          },
+          "if": [
+            "did_not"
+          ]
         }
       ]
     }

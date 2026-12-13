@@ -663,6 +663,18 @@
     "return_to_unused": {
       "role": "効果",
       "text": "未使用に戻す"
+    },
+    "cards_under_more_than_front_short": {
+      "role": "効果条件",
+      "text": "このホロビトの下にあるカードの枚数が正面のホロビトより多い"
+    },
+    "may_select_under_to_grave": {
+      "role": "効果",
+      "text": "このホロビトの下にあるカードを{n}枚選び、墓地に置いてもよい"
+    },
+    "did_not": {
+      "role": "効果条件",
+      "text": "そうしない"
     }
   }
 }
