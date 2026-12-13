@@ -1543,9 +1543,11 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   s=await S();
   ok(s.players[0].line[0].length===2 && s.players[0].grave.length===2,'HB02-060: 選んだ2枚を墓地に置き、残りの1枚は下に残る');
   await close();
+  // 下が1枚しかないときは、「2枚まで」ではないので選べず、置かない → このホロビトに1ダメージ（依頼者の判断 2026-12-13）
   await setup({line:[['HD01-001','HB02-060']]});
   await tap(await top(0,0)); await fxbtn('バトルが終わったとき');
-  ok((await q()).includes('資料に書かれていません'),'HB02-060: 下が1枚しかないとき、置ける分だけ置いてよいかは資料にないので聞く');
+  s=await S();
+  ok(s.players[0].line[0].length===2 && s.players[0].line[0][1].turned && !s.players[0].grave.length && (await log()).includes('2 枚選べないので'),'HB02-060: 下が1枚しかないときは置けず（2枚までではない）、このホロビトに1ダメージ');
   await close();
 
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));

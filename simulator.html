@@ -1100,7 +1100,7 @@ var PART_FX = {
       var fst = state.players[1 - l1.pi].line[l1.idx], f = fst[fst.length - 1];
       if (!f) return ASK("正面にホロビトがいません。「正面のホロビトの下にあるカードの枚数」が決まらないので、満たしているかを判定できません。満たしているとして扱いますか？");
       return (l1.stack.length - 1) > (fst.length - 1) ? YES : NO; } },
-  cards_under_more_than_front_short: { how:"自動", why:"「このホロビトの下にあるカードの枚数が正面のホロビトより多い」(HB02-057)。正面のホロビトの下にあるカードの枚数と比べる（cards_under_more_than_front と同じ判定。比べる相手は、同じ文の前半と同じ「下にあるカードの枚数」と読む）",
+  cards_under_more_than_front_short: { how:"自動", why:"「このホロビトの下にあるカードの枚数が正面のホロビトより多い」(HB02-057)。正面のホロビトの下にあるカードの枚数と比べる（cards_under_more_than_front と同じ判定。依頼者の判断 2026-12-13 → rules_guess.md B-8）",
     cond:function(x, a){ return PART_FX.cards_under_more_than_front.cond(x, a); } },
   first_this_round:        { how:"自動", why:"このラウンドの先手は state.first（シミュレーターが持っている）",
     cond:function(x){ return state.first === x.pi ? YES : NO; } },
@@ -1393,7 +1393,7 @@ var PART_FX = {
       if (isRemote(x.pi)) return olAsk("yesno", { q:"見たカードを山札の一番下に置きますか？" }, function(r){ if (r.yes) toBottom(); else keep(); });
       fxChoose("見たカードを山札の一番下に置きますか？", ["一番下に置く", "一番上のままにする"],
         function(i){ if (i === 0) toBottom(); else keep(); }, keep); } },
-  may_select_under_to_grave: { how:"選択", why:"このホロビトの束の、一番上より下にあるカードから N 枚選んで墓地に置くか聞く（置かなくてもよい）。下にあるカードが N 枚より少ないときに、置ける分だけ置いてよいかは資料にないので聞く（→ rules_guess.md B-8）",
+  may_select_under_to_grave: { how:"選択", why:"このホロビトの束の、一番上より下にあるカードから N 枚選んで墓地に置くか聞く（置かなくてもよい）。下にあるカードが N 枚より少ないときは、「N枚まで」ではないので選べず、置かない（「そうしない」になる。依頼者の判断 2026-12-13 → rules_guess.md B-8）",
     run:function(x, a, next){
       var l = locOf(x.card); x.didSo = false;
       if (!l || l.zone !== "line" || !l.top){ fxLog("このホロビトがラインの一番上にいないので、下にあるカードを選べない"); return next(); }
@@ -1403,9 +1403,7 @@ var PART_FX = {
         x.didSo = true; fxLog("このホロビトの下にあるカード " + list.map(nm).join("・") + " を墓地に置いた"); render(); next(); };
       var no = function(){ fxLog("下にあるカードは墓地に置かなかった"); next(); };
       if (!under.length){ fxLog("このホロビトの下にカードがないので、墓地に置けない"); return next(); }
-      if (under.length < a.n)
-        return fxChoose("「" + nm(x.card) + "」の下にあるカードは " + under.length + " 枚で、" + a.n + " 枚選べません。選べる分だけ墓地に置いて「そうした」とするかは、資料に書かれていません（→ rules_guess.md B-8）。どう扱いますか？",
-          ["ある分（" + under.length + "枚）を墓地に置く（そうしたとする）", "置かない（そうしなかったとする）"], function(i){ if (i === 0) put(under); else no(); }, no);
+      if (under.length < a.n){ fxLog("「" + nm(x.card) + "」の下にあるカードは " + under.length + " 枚で、" + a.n + " 枚選べないので、墓地に置けない（「" + a.n + "枚まで」ではないため。依頼者の判断）"); return next(); }
       if (isAI(x.pi)) return aiLater(function(){ aiSay(x.pi, "下にあるカードを墓地に置く（ダメージを受けないため）"); put(under.slice(under.length - a.n)); });
       if (under.length === a.n)
         return fxChoose("「" + nm(x.card) + "」の下にあるカード " + under.map(nm).join("・") + " を墓地に置きますか？（置かないなら、このあとの「そうしないなら」の効果が働きます）",
