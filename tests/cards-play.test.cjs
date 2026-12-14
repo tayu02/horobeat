@@ -1576,9 +1576,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await setup({hand:['PR-055'], line:[['HD01-001','HD02-001','HD01-001','HD02-003']], ena:['HD02-001','HD02-001','HD02-001'], heart:H5},{line:[['HB01-061']], heart:H5});
   await battle();
   await choose('つくもビリティパレード');
-  ok((await q()).includes('2 種類') && (await q()).includes('「このホロビト」'),'PR-055: 下のカード（レオまる2枚・しなずいさま）は同名を1種類として 2 種類。ワザの「このホロビト」が使ったホロビトかは分からないので聞く');
-  await choose('満たしている');
-  ok((await log()).includes('+2000（下のカード 2 種類）'),'PR-055: 「満たしている」→ +1000 × 2 種類 = +2000');
+  ok(!(await q()).includes('種類') && (await log()).includes('+2000（下のカード 2 種類）'),'PR-055: 使ったホロビト（つくものジャンボ）の下のカード（レオまる2枚・しなずいさま）を、同名を1種類として 2 種類と数え、聞かずに +2000（「このホロビト」は使うホロビト。依頼者の判断）');
+  // 緑のエナが2枚ならエナ詠みを満たさず、足さない
+  await setup({hand:['PR-055'], line:[['HD01-001','HD02-001','HD02-003']], ena:['HD02-001','HD02-001'], heart:H5},{line:[['HB01-061']], heart:H5});
+  await battle();
+  await choose('つくもビリティパレード');
+  ok(!(await log()).includes('（下のカード'),'PR-055: 緑のエナが2枚ならエナ詠みを満たさず、足さない');
 
   // HB02-087 山姥ヤマギャル: 出たとき、自分の墓地にあるワザを1枚選び、それを手札に戻してもよい
   await setup({hand:['HB02-087'], grave:['HB01-076','HD01-001']});

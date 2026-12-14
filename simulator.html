@@ -1590,7 +1590,7 @@ var PART_FX = {
         if (state.phase === 2 && state.battle) battleRun();
       })();
     } },
-  power_plus_per_under_kind: { how:"質問", why:"このワザを使ったホロビトの下にあるカードを、名前で数えて（同名は1種類）パワーに足すか聞く。ワザの印字の「このホロビト」が使ったホロビトを指すかは印字から分からないため（→ rules_guess.md B-5）" },
+  power_plus_per_under_kind: { how:"自動", why:"このワザを使ったホロビトの下にあるカードを名前で数え（同名は1種類）、種類の数 × N をパワーに足す（「このホロビト」は使うホロビト。依頼者の判断 2026-12-14 → rules_guess.md B-5）。名前の分からないカードがあるときだけ聞く" },
   make_unused:             { how:"自動", why:"未使用＝縦向き（§8 §9-2）",
     run:function(x, a, next){
       // 「それを未使用にし」（HB01-031）と「未使用にする」（HB01-070）のどちらも、直前に選んだカードが対象
@@ -3072,17 +3072,18 @@ function powerFx(x, ab, self, parts, asks, label, pre){
   (ab.effects || []).forEach(function(e){
     e = refOf(e);
     // 「このホロビトの下にあるカード1種類につき、このワザのパワーを+N」（PR-055）: 使ったホロビトの下のカードを名前で数える。
-    // ワザの印字の「このホロビト」が使ったホロビトを指すかは印字から分からないので、いつも聞く（B-5）
+    // 「このホロビト」はこのワザを使うホロビト（依頼者の判断 2026-12-14。B-5）。名前の分からないカードがあるとき・条件が判定できないときだけ聞く
     if (e.part === "power_plus_per_under_kind"){
       if (self !== "このワザ" || cur.st === NO || !x.user) return;
       var ul = locOf(x.user); if (!ul || ul.zone !== "line") return;
       var names = {}, unk = 0;
       ul.stack.slice(0, ul.pos).forEach(function(c){ var d = c.up ? cardDef(c) : null; if (d && d.name && d.name !== "unknown") names[d.name] = 1; else unk++; });
       var kinds = Object.keys(names).length; if (!kinds) return;
-      var add = kinds * (e.args || {}).n;
-      asks.push({ t:label + " +" + add + "（下のカード " + kinds + " 種類）", n:add,
-        q:"「" + nm(x.card) + "」の効果「" + abBrief(ab) + "」：ワザの印字の「このホロビト」が、このワザを使った「" + nm(x.user) + "」を指すかは印字から分かりません。指すとすると、下にあるカードは " + kinds + " 種類（" + Object.keys(names).join("・") + "）" +
-          (unk ? "。ほかに名前の分からないカードが " + unk + " 枚あります（数えていません）" : "") + "で、+" + add + " です。" + cur.qs.join(" ") });
+      var add = kinds * (e.args || {}).n, t0 = label + " +" + add + "（下のカード " + kinds + " 種類）";
+      if (cur.st === YES && !unk) parts.push({ t:t0, n:add });
+      else asks.push({ t:t0, n:add,
+        q:"「" + nm(x.card) + "」の効果「" + abBrief(ab) + "」：このワザを使った「" + nm(x.user) + "」の下にあるカードは " + kinds + " 種類（" + Object.keys(names).join("・") + "）で、+" + add + " です。" +
+          (unk ? "ほかに名前の分からないカードが " + unk + " 枚あり、数えていません。" : "") + cur.qs.join(" ") });
       return;
     }
     if (e.part !== "power_plus" && e.part !== "power_plus_passive") return;
