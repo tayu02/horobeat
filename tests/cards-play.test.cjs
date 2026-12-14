@@ -1550,6 +1550,58 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(s.players[0].line[0].length===2 && s.players[0].line[0][1].turned && !s.players[0].grave.length && (await log()).includes('2 枚選べないので'),'HB02-060: 下が1枚しかないときは置けず（2枚までではない）、このホロビトに1ダメージ');
   await close();
 
+  // ===== 2026-12-14 受領: 大会配布の 雷雷双重 レオジン（PR-056〜058）・PR-054・PR-055・HB02-087・HB02-088 =====
+  // PR-056〜058: 説明（ ）のないキーワードでも、HB02-033 と同じに動く
+  await setup({line:[['PR-058']], heart:H5},{line:[['HD01-001']], heart:H5});
+  ok((await badges(0,0)).includes('トリプルダメージ') && (await badges(0,0)).includes('オーバービートされない'),'PR-058: 説明のない「トリプルダメージ」も印が出る');
+  ok(await p.evaluate(()=>aiDD(state.players[0].line[0][0]))===3,'PR-058: 勝ったときのダメージは3として数える');
+  await setup({line:[['PR-056']]});
+  ok((await badges(0,0)).includes('トリプルダメージ'),'PR-056: 同じく「トリプルダメージ」の印');
+  await setup({hand:['PR-057'], line:[['HB01-001'],['HD01-001']], ena:['HD01-001','HD01-001','HD01-001','HD01-001','HD01-001','HD01-001']});
+  await tap(await inZone(0,'hand','PR-057'));
+  ok((await p.$$('#sheet button[data-dob]')).length===4,'PR-057: 説明のない「ダブルオーバービート」でも、手札のメニューにダブルオーバービートのボタンが出る');
+  await close();
+
+  // PR-054 バイトのくらぼっこ: バトルが終わったとき、自分のエナを1枚選び、未使用にする
+  await setup({line:[['PR-054']], ena:[{k:'HD01-001',turned:true},{k:'HD02-001',turned:true}]});
+  await tap(await top(0,0)); await fxbtn('バトルが終わったとき');
+  pk=await picks();
+  ok(pk.length===2,'PR-054: 自分のエナを選ばせる');
+  await tap(pk[1]);
+  s=await S();
+  ok(!s.players[0].ena[1].turned && s.players[0].ena[0].turned,'PR-054: 選んだエナを未使用にする');
+  await close();
+
+  // PR-055 おいでよ！ つくもビリティパレード: エナ詠み③（緑）: このホロビトの下にあるカード1種類につき、このワザのパワーを+1000（同名は1種類）
+  await setup({hand:['PR-055'], line:[['HD01-001','HD02-001','HD01-001','HD02-003']], ena:['HD02-001','HD02-001','HD02-001'], heart:H5},{line:[['HB01-061']], heart:H5});
+  await battle();
+  await choose('つくもビリティパレード');
+  ok((await q()).includes('2 種類') && (await q()).includes('「このホロビト」'),'PR-055: 下のカード（レオまる2枚・しなずいさま）は同名を1種類として 2 種類。ワザの「このホロビト」が使ったホロビトかは分からないので聞く');
+  await choose('満たしている');
+  ok((await log()).includes('+2000（下のカード 2 種類）'),'PR-055: 「満たしている」→ +1000 × 2 種類 = +2000');
+
+  // HB02-087 山姥ヤマギャル: 出たとき、自分の墓地にあるワザを1枚選び、それを手札に戻してもよい
+  await setup({hand:['HB02-087'], grave:['HB01-076','HD01-001']});
+  await moveTo(await inZone(0,'hand','HB02-087'),'line',0);
+  pk=await picks(); s=await S();
+  ok(pk.length===1 && pk[0]===s.players[0].grave.find(c=>c.key==='HB01-076').uid,'HB02-087: 墓地のワザ（無知の視）だけを候補に出す（ホロビトは出さない）');
+  await tap(pk[0]); await ans(0);
+  ok((await S()).players[0].hand.some(c=>c.key==='HB01-076'),'HB02-087: 選んだワザを手札に戻す');
+  await close();
+
+  // HB02-088 はたらけ！ カワウソ: 出たとき、自分の使用済みのエナを1枚選び、未使用にする。その後、自分の召喚フェイズ中なら、フェイズを終了する
+  await setup({hand:['HB02-088'], ena:[{k:'HD01-001',turned:true},'HD01-001']});
+  await moveTo(await inZone(0,'hand','HB02-088'),'line',0); await wait(500);
+  s=await S();
+  ok(s.players[0].ena.every(c=>!c.turned),'HB02-088: 使用済みのエナ（1枚だけなので選ばずに）を未使用にする');
+  ok(s.phase===1 && (await log()).includes('召喚フェイズを終了する') && (await log()).includes('相手の番'),'HB02-088: 自分の召喚フェイズ中なので、フェイズを終了して相手の召喚フェイズへ進む（効果の記録は残す）');
+  await close();
+  await setup({hand:['HB02-088'], ena:[{k:'HD01-001',turned:true}]});
+  await p.evaluate(()=>{ state.phase=2; render(); });
+  await moveTo(await inZone(0,'hand','HB02-088'),'line',0); await wait(500);
+  ok((await S()).phase===2,'HB02-088: 召喚フェイズ中でなければ、フェイズは終了しない');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();

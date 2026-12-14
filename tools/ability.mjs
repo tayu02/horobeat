@@ -63,7 +63,8 @@ export function render(ab, parts = loadParts()) {
   };
   if (ab.keyword) {
     const { p, args } = P(ab.keyword);
-    let s = `${fill(p.text, args)}（${fill(p.reminder, args)}）`;
+    // bare: 説明（ ）を省いて名前だけが印字されたキーワード（大会配布の 雷雷双重 レオジン PR-056〜058）
+    let s = ab.bare ? fill(p.text, args) : `${fill(p.text, args)}（${fill(p.reminder, args)}）`;
     for (const x of ab.sub || []) s += "\n・" + render(x, parts);
     return s;
   }
@@ -312,6 +313,11 @@ export function parse(text, parts = loadParts()) {
   }
   function* keyword(pos) {
     for (const [id, p] of byRole("キーワード")) {
+      // 説明を省いて名前だけの印字（「ダブルオーバービート」だけの行）
+      if (p.reminder) {
+        const rb = tryAt(text, pos, [{ tpl: p.text }]);
+        if (rb && rb.end === text.length) yield { ab: { keyword: mkref(id, rb.args[0]), bare: true }, end: rb.end, cost: freeLen(rb.args[0]) + 1 };
+      }
       const r = tryAt(text, pos, [{ tpl: p.text }, { lit: "（" }, { tpl: p.reminder }, { lit: "）" }]);
       if (!r) continue;
       const a = r.args[0], b = r.args[2];

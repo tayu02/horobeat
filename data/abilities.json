@@ -2574,6 +2574,50 @@
       ]
     }
   ],
+  "HB02-087": [
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "entered"
+      },
+      "effects": [
+        {
+          "part": "select_waza_in_own_grave_any",
+          "args": {
+            "n": 1
+          }
+        },
+        "may_return_it_to_hand"
+      ]
+    }
+  ],
+  "HB02-088": [
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "entered"
+      },
+      "effects": [
+        {
+          "part": "select_own_used_ena",
+          "args": {
+            "n": 1
+          }
+        },
+        {
+          "part": "make_unused",
+          "then": "。"
+        },
+        {
+          "part": "end_phase",
+          "lead": "after_that",
+          "if": [
+            "own_summon_phase_now"
+          ]
+        }
+      ]
+    }
+  ],
   "HB02-090": [
     {
       "trigger": {
@@ -3201,6 +3245,113 @@
         "part": "note_no_cost",
         "sep": "\n"
       }
+    }
+  ],
+  "PR-054": [
+    {
+      "trigger": {
+        "subject": "this_holobito_battle",
+        "event": "ended"
+      },
+      "effects": [
+        {
+          "part": "select_own",
+          "args": {
+            "what": "エナ",
+            "n": 1,
+            "unit": "枚"
+          }
+        },
+        "make_unused"
+      ]
+    }
+  ],
+  "PR-055": [
+    {
+      "keyword": {
+        "part": "ena_yomi",
+        "args": {
+          "n": 3,
+          "color": "緑",
+          "subject": "このワザ"
+        }
+      },
+      "sub": [
+        {
+          "effects": [
+            {
+              "part": "power_plus_per_under_kind",
+              "args": {
+                "n": 1000
+              }
+            }
+          ],
+          "note": {
+            "part": "note_same_name_one_kind",
+            "sep": "\n"
+          }
+        }
+      ]
+    }
+  ],
+  "PR-056": [
+    {
+      "keyword": "double_overbeat",
+      "bare": true
+    },
+    {
+      "effects": [
+        "double_overbeat_round_family_double_damage"
+      ]
+    },
+    {
+      "keyword": "triple_damage",
+      "bare": true
+    },
+    {
+      "effects": [
+        "cannot_be_overbeaten_no_comma"
+      ]
+    }
+  ],
+  "PR-057": [
+    {
+      "keyword": "double_overbeat",
+      "bare": true
+    },
+    {
+      "effects": [
+        "double_overbeat_round_family_double_damage"
+      ]
+    },
+    {
+      "keyword": "triple_damage",
+      "bare": true
+    },
+    {
+      "effects": [
+        "cannot_be_overbeaten_no_comma"
+      ]
+    }
+  ],
+  "PR-058": [
+    {
+      "keyword": "double_overbeat",
+      "bare": true
+    },
+    {
+      "effects": [
+        "double_overbeat_round_family_double_damage"
+      ]
+    },
+    {
+      "keyword": "triple_damage",
+      "bare": true
+    },
+    {
+      "effects": [
+        "cannot_be_overbeaten_no_comma"
+      ]
     }
   ],
   "HD03-017": [

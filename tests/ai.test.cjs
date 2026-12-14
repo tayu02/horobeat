@@ -99,6 +99,12 @@ async function run(label, viewport, touch, full){
   s=await S();
   ok(s.players[1].line[2].length===2 && top(s,1,2).key==='HD02-004' && !s.players[1].line[2][0].turned,'ラインが埋まっていれば、ダウンしているホロビト（第3ライン）の上にオーバービートし、ダウンが解ける');
   ok((await log()).includes('第3ラインに「すやすやジャンボ」の上にオーバービートで出す'),'記録: どのラインのどのホロビトに重ねたか');
+  // ---- 4a. はたらけ！ カワウソ(HB02-088): AI が出すと、効果で AI の召喚フェイズが終わる。フェイズが二重に進まないこと ----
+  await setup({},{hand:['HB02-088'], ena:['HB01-074','HB01-074','HB01-074',{k:'HB01-074',turned:true}], flags:{enaCharged:true}},{phase:0,first:1});
+  ok(await until(()=>state.phase===1,6000),'AI がカワウソを出すと、フェイズを終了して相手（人）の召喚フェイズへ進む');
+  await wait(800);
+  s=await S();
+  ok(s.phase===1 && s.round===1 && s.players[1].line[0].length===1 && s.players[1].line[0][0].key==='HB02-088','フェイズは1つだけ進む（人の召喚フェイズで止まる）');
   // ---- 4b. ダブルオーバービート（HB02-033。依頼者の判断 2026-12-11 で動かす。依頼者の指示「使えていいですよ」で AI も使う）----
   // ラインが埋まっていて、ふつうのオーバービートはエナが足りない（10−2＝8 > 6）。ダブルオーバービートなら出せる
   const R6=['HD01-001','HD01-001','HD01-001','HD01-001','HD01-001','HD01-001'];

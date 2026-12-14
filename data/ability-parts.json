@@ -675,6 +675,32 @@
     "did_not": {
       "role": "効果条件",
       "text": "そうしない"
+    },
+    "select_waza_in_own_grave_any": {
+      "role": "効果",
+      "text": "自分の墓地にあるワザを{n}枚選ぶ",
+      "ren": "自分の墓地にあるワザを{n}枚選び"
+    },
+    "select_own_used_ena": {
+      "role": "効果",
+      "text": "自分の使用済みのエナを{n}枚選ぶ",
+      "ren": "自分の使用済みのエナを{n}枚選び"
+    },
+    "own_summon_phase_now": {
+      "role": "効果条件",
+      "text": "自分の召喚フェイズ中"
+    },
+    "end_phase": {
+      "role": "効果",
+      "text": "フェイズを終了する"
+    },
+    "power_plus_per_under_kind": {
+      "role": "効果",
+      "text": "このホロビトの下にあるカード1種類につき、このワザのパワーを+{n}する"
+    },
+    "note_same_name_one_kind": {
+      "role": "補足",
+      "text": "（同名のカードは1種類として数える）"
     }
   }
 }
