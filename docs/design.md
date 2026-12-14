@@ -881,6 +881,7 @@ python3 tools/crop-card.py IN.jpg OUT.png --box 244,116,624,848 # 手動指定
 |---|---|
 | 2026-11-23 | §2-5: スタートデッキのボタン（タブ）を外し、デッキはプルダウンだけで選ぶようにした（「空から組む」もプルダウンへ。依頼者の指示） |
 | 2026-12-11 | ダブルオーバービートを自動にした（依頼者の判断。rules_guess.md B-4）。手札のメニューに、隣り合うラインの組ごとのボタンを出す（`dobVerdict`・`doubleOverbeat`）。若いラインの束を上にして重ね、空いたラインは詰める。重ねた2体はどちらもオーバービートされたものとして扱う（`fxAfterMove` の more）。出たラウンドをカードに記録し（`dobRound`。ラインを離れると消す）、そのラウンド中、自分の他の種族に「ファミリー」を含むホロビトにダブルダメージの印を付ける（`dobGrantItems`）。前の版の「ダブルダメージを持つか聞く」はやめた。AI はダブルオーバービートを使わない |
+| 2026-12-14 | PR-054〜058・HB02-087/088 の登録。能力文の解析で、説明（ ）を省いたキーワード（PR-056〜058）を読めるようにした（abilities.json では `bare: true`）。部品を追加: `select_waza_in_own_grave_any`・`select_own_used_ena`・`own_summon_phase_now`・`end_phase`（効果の処理と質問が済んでから「フェイズ送り」と同じに進める。効果の記録は消さずに残す）・`power_plus_per_under_kind`（使ったホロビトの下を名前で数え、聞いて足す）・注記 `note_same_name_one_kind` |
 | 2026-12-13 | `may_select_under_to_grave`: 下にあるカードが指定の枚数より少ないときは聞かずに置かない（依頼者の判断。「N枚まで」ではないため）。続く「そうしないなら」が働く |
 | 2026-12-13 | 拡張パック第二弾の緑3枚（HB02-054・057・060）の登録で部品を追加: `cards_under_more_than_front_short`（cards_under_more_than_front と同じ判定）・`may_select_under_to_grave`（下にあるカードから選んで墓地へ。足りないときは聞く）・`did_not`（「そうしないなら、」） |
 | 2026-12-12 | 拡張パック第二弾のワザ2枚（HB02-028・029）の登録で部品を追加: `discard_all_hand`（手札をすべて墓地へ）・`select_own_holobito_n`（「自分のホロビトN体を選び」。select_own と同じ）・`return_to_unused`（「未使用に戻す」。make_unused と同じ）。`recover` に「そのホロビトと自分のハート」を足した |
