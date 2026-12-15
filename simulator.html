@@ -2081,7 +2081,7 @@ var PART_FX = {
   // ---- キーワード ----
   double_damage:           { how:"表示", why:"印を付ける。バトルに勝ったとき、相手プレイヤーへのダメージを2にする。2ダメージは1ダメージを2回（遊び方動画）。1回ずつ、そのときの重なりの一番上のハートに入れる", badge:function(){ return "ダブルダメージ"; } },
   triple_damage:           { how:"表示", why:"印を付ける。バトルに勝ったとき、相手プレイヤーへのダメージを3にする（印字「1ではなく3ダメージ」）。ダブルダメージと同じく1ダメージずつ入れる。ダブルダメージも同時に持つときにどちらが働くかは資料にないため、そのときは聞く", badge:function(){ return "トリプルダメージ"; } },
-  double_overbeat:         { how:"自動", why:"手札のカードのメニューに「ダブルオーバービート」のボタンを出す。資料にないところは依頼者の判断（2026-12-11。→ rules_guess.md B-4）で動かす: 自分の隣り合うライン2つの一番上のホロビトを、若いラインの束が上になるように重ね、空いたラインは後ろのラインを詰める。出せるのは2体のコストの合計が出すホロビトのコスト未満のときで、支払うエナは差（1以上）。色の条件はふつうのオーバービートと同じ（エナか、重ねる2体のどちらかの色）。重ねられた2体はオーバービートされたものとして扱う。トリガーで出すときは使えない" },
+  double_overbeat:         { how:"自動", why:"手札のカードのメニューに「ダブルオーバービート」のボタンを出す。トリガーなどの効果でオーバービートさせるときは、通常かダブルかを選ばせる（コストは支払わない。よくある質問④）。隣り合う自分の2体（コストの合計が未満・「オーバービートできない」は含めない）を選び、どちらのラインに出すか・どちらを上に重ねるかを選ぶ。選ばなかったラインは空く（総合ルール Ver.26.12.15 9.13）。色の条件はふつうのオーバービートと同じに読む（依頼者の判断 → rules_guess.md B-4）。重ねた2体はどちらもオーバービートされたものとして扱う（9.13.1.3・9.13.1.6）" },
   double_overbeat_round_family_double_damage: { how:"自動", why:"ダブルオーバービートで出たラウンドを記録し、そのラウンド中、このカードが自分のラインの一番上にいる間、自分の他のホロビトのうち種族に「ファミリー」を含むものに「ダブルダメージ」の印を付ける（依頼者の判断 2026-12-11。→ rules_guess.md B-4、A-25）" },
   double_damage_no_wo:     { how:"表示", why:"ダブルダメージ。説明文が「2ダメージ与える」と印字されている刷り。扱いは double_damage と同じ", badge:function(){ return "ダブルダメージ"; } },
   barrier:                 { how:"表示", why:"印を付ける。バトルに負けたとき、プレイヤーが受けるダメージをその数だけ減らす（ホロビトが受けるダメージは減らない。手引書）", badge:function(a){ return a.n + "バリア"; } },
@@ -2659,13 +2659,15 @@ function playFromHand(uid, pi, idx, auto){
   askPay(pi, pc.need, d.color_mark, srcCol, how + "（" + d.color_mark + "）。", T, placed, cancel, "支払って出す");
 }
 
-// ---- ダブルオーバービート（雷雷双重 レオジン HB02-033）----
-// 印字: 隣り合うラインにいるホロビト2体を重ね、そのコストの合計だけ減らして、どちらかのラインにオーバービートで出してもよい。
-// 資料にないところは依頼者の判断（2026-12-11。rules_guess.md B-4）: 若いラインの束が上／空いたラインは詰める（どちらのラインに出しても同じ形になる）／
-// 2体のコストの合計が出すホロビトのコスト未満のときだけ（支払いが0になる出し方はできない）／色はふつうのオーバービートと同じ／自分のホロビトだけ／トリガーでは使えない
+// ---- ダブルオーバービート（雷雷双重 レオジン HB02-033。総合ルール Ver.26.12.15 9.13、公式Xの よくある質問④）----
+// 自分の隣り合うライン2つの一番上のホロビト（2体のコストの合計が使うホロビトのコスト未満。「オーバービートできない」は含めない）を選ぶ（9.13.1.1）。
+// 支払うコストは合計分減る（9.13.1.2）。どちらのラインに出すかを選び、選ばなかったラインの束を、選んだラインの束の上か下に重ね、その上に出す（9.13.1.4・9.13.1.5）。
+// 選ばなかったラインは空く（詰めるのはエンドフェイズのスライドステップ 6.4.2.1）。トリガーなどの効果で出すときも選べる（コストは支払わない。よくある質問④）。
+// 色の条件はふつうのオーバービートと同じに読む（依頼者の判断 2026-12-11。rules_guess.md B-4）
 function canDob(card){ return !!card && card.up && hasKeywordPart(card, "double_overbeat"); }
 // 第 i・第 i+1 ラインの2体に重ねられるか。{ can, why, need, a, b, ca, cb }
-function dobVerdict(card, pi, i){
+// free: トリガーなどの効果で出すとき（コストは支払わないので、エナの枚数と色は見ない）
+function dobVerdict(card, pi, i, free){
   var d = cardDef(card), L = state.players[pi].line, have = untappedEna(pi).length;
   var a = L[i] && L[i][L[i].length - 1], b = L[i + 1] && L[i + 1][L[i + 1].length - 1];
   var r = { i:i, a:a, b:b, can:false };
@@ -2679,19 +2681,55 @@ function dobVerdict(card, pi, i){
   r.ca = curCost(a); r.cb = curCost(b);
   if (r.ca === null || r.cb === null){ r.why = "重ねる2体のコストが分からないため、支払う枚数を計算できません"; return r; }
   var sum = r.ca + r.cb;
-  if (sum >= d.cost){ r.why = "2体のコストの合計（" + r.ca + "＋" + r.cb + "＝" + sum + "）が、このカードのコスト " + d.cost + " 未満でないと出せません（依頼者の判断）"; return r; }
+  if (sum >= d.cost){ r.why = "2体のコストの合計（" + r.ca + "＋" + r.cb + "＝" + sum + "）が、このカードのコスト " + d.cost + " 未満でないと出せません（総合ルール 9.13.1.1）"; return r; }
   r.need = d.cost - sum;
+  if (free){ r.need = 0; r.can = true; return r; }
   if (r.need > have){ r.why = "エナ " + r.need + " 枚が必要ですが、未使用のエナが " + have + " 枚しかありません"; return r; }
   r.src = (colorOf(a) === d.color_mark || colorOf(b) === d.color_mark) ? d.color_mark : null;
   if (!colorPayable(pi, r.need, d.color_mark, r.src)){ r.why = "未使用のエナに" + d.color_mark + "がなく、重ねる2体も" + d.color_mark + "ではありません（総合ルール 7.2.2.1）"; return r; }
   r.can = true;
   return r;
 }
-function dobVerdicts(card, pi){
+function dobVerdicts(card, pi, free){
   var out = [];
-  if (selfEffectArgs(card.key, "no_overbeat_from_hand")) return out;
-  for (var i = 0; i + 1 < LINE_COUNT; i++) out.push(dobVerdict(card, pi, i));
+  var hl = locOf(card);
+  if (hl && hl.zone === "hand" && selfEffectArgs(card.key, "no_overbeat_from_hand")) return out;
+  for (var i = 0; i + 1 < LINE_COUNT; i++) out.push(dobVerdict(card, pi, i, free));
   return out;
+}
+// どちらのラインに出し、もう一方の束を上と下のどちらに重ねるかを選ぶ（9.13.1.4・9.13.1.5）。cb(出すライン, もう一方を下に置くか)
+// AI: 前のライン（第 i ライン）に出し、もう一方は下に置く（第 i ラインのホロビトが、出したホロビトのすぐ下になる）
+function dobPlace(pi, v, cb, stop){
+  var i = v.i, A = nm(v.a), Bn = nm(v.b);
+  if (isAI(pi)) return cb(i, true);
+  var opts = [[i, true], [i, false], [i + 1, true], [i + 1, false]];
+  var lab = function(o){
+    var sel = o[0], selN = sel === i ? A : Bn, othN = sel === i ? Bn : A, upper = o[1] ? selN : othN, lower = o[1] ? othN : selN;
+    return "第" + (sel + 1) + "ラインに出す（上から 出すホロビト・「" + upper + "」・「" + lower + "」の順。第" + ((sel === i ? i + 1 : i) + 1) + "ラインは空く）";
+  };
+  fxChoose("ダブルオーバービート：どちらのラインに出すか、2体のどちらを上に重ねるかを選んでください（総合ルール 9.13.1.4・9.13.1.5。下に重なっていたカードは、それぞれの下に元の順番のまま残ります）",
+    opts.map(lab), function(k){ cb(opts[k][0], opts[k][1]); }, stop, "ダブルオーバービート");
+}
+// 実際に重ねて出す。sel: 出すライン、otherBelow: もう一方のラインの束を下に置くか
+function dobApply(pi, c, v, sel, otherBelow, before, done){
+  var Ls = state.players[pi].line, oth = sel === v.i ? v.i + 1 : v.i;
+  var selSt = Ls[sel], othSt = Ls[oth];
+  Ls[sel] = otherBelow ? othSt.concat(selSt) : selSt.concat(othSt); Ls[oth] = [];
+  var selTop = sel === v.i ? v.a : v.b, othTop = sel === v.i ? v.b : v.a;
+  var upper = otherBelow ? selTop : othTop, lower = otherBelow ? othTop : selTop;
+  moveCard(c.uid, pi, "line", sel, false); c.up = true; c.turned = false; c.dobRound = state.round;
+  fxLog("「" + nm(c) + "」を第" + (sel + 1) + "ラインに、ダブルオーバービートで出した（上から「" + nm(c) + "」・「" + nm(upper) + "」・「" + nm(lower) + "」。第" + (oth + 1) + "ラインは空いた）");
+  render(); fxAfterMove(c.uid, before, true, done, [lower]);
+}
+// トリガーなどの効果でダブルオーバービートで出す（コストは支払わない。よくある質問④）
+function dobFree(p, h, commit, next, stop){
+  var vs = dobVerdicts(h, p, true).filter(function(v){ return v.can; });
+  if (!vs.length){ fxLog("ダブルオーバービートで重ねられる2体がいない"); return next(); }
+  var go = function(v){ dobPlace(p, v, function(sel, below){ var before = zoneOfCard(h); commit(); dobApply(p, h, v, sel, below, before, next); }, stop); };
+  if (isAI(p) || vs.length === 1) return go(vs[0]);
+  fxChoose("ダブルオーバービート：重ねる隣り合う2体を選んでください（コストは支払わない）",
+    vs.map(function(v){ return "第" + (v.i + 1) + "ライン「" + nm(v.a) + "」と第" + (v.i + 2) + "ライン「" + nm(v.b) + "」（コスト " + v.ca + "＋" + v.cb + "）"; }),
+    function(k){ go(vs[k]); }, stop, "ダブルオーバービート");
 }
 // 手札から、第 i・第 i+1 ラインの2体の上にダブルオーバービートで出す。auto: AI など（おすすめの払い方で）
 function doubleOverbeat(uid, pi, i, auto){
@@ -2704,17 +2742,13 @@ function doubleOverbeat(uid, pi, i, auto){
   if (!v.can){ fxClear(); fxLog("使えない：「" + nm(c) + "」は第" + (i + 1) + "・第" + (i + 2) + "ラインにダブルオーバービートで出せません。" + v.why + "。"); render(); return; }
   var how = "ダブルオーバービート：コスト " + d.cost + " − 「" + nm(v.a) + "」のコスト " + v.ca + " − 「" + nm(v.b) + "」のコスト " + v.cb + " ＝ " + v.need;
   var placed = function(list){
+    dobPlace(pi, v, function(sel, below){ placedAt(list, sel, below); }, cancel);
+  };
+  var placedAt = function(list, sel, below){
     snap(); fxClear(); list.forEach(function(e){ e.turned = true; });
-    var L = state.players[pi].line, moved = [];
-    // 若いライン（第 i ライン）の束が上。空いたラインは、後ろのラインを詰める（依頼者の判断）
-    L.splice(i, 2, L[i + 1].concat(L[i])); L.push([]);
-    for (var k = i + 1; k < LINE_COUNT; k++) if (L[k].length) moved.push("第" + (k + 2) + "→第" + (k + 1));
-    moveCard(uid, pi, "line", i, false); c.dobRound = state.round;
     state.players[pi].mainStarted = true;
-    fxLog("「" + nm(c) + "」を、第" + (i + 1) + "ラインの「" + nm(v.a) + "」と第" + (i + 2) + "ラインの「" + nm(v.b) + "」を重ねた上に、ダブルオーバービートで第" + (i + 1) + "ラインに出した（" + how +
-      (list.length ? "。エナ " + list.map(nm).join("・") + " を使用済みにした" : "") + "）");
-    fxLog("空いたラインを詰めた" + (moved.length ? "（" + moved.join("・") + "）" : "") + "（依頼者の判断。rules_guess.md B-4）");
-    render(); fxAfterMove(uid, before, true, null, [v.b]);
+    fxLog("ダブルオーバービート：" + how + (list.length ? "。エナ " + list.map(nm).join("・") + " を使用済みにした" : ""));
+    dobApply(pi, c, v, sel, below, before, null);
   };
   if (auto){ var plan = payPlan(pi, v.need, d.color_mark, v.src); if (plan.def) return placed(plan.def); }
   askPay(pi, v.need, d.color_mark, v.src, how + "（" + d.color_mark + "）。", T, placed, cancel, "支払って出す");
@@ -3601,8 +3635,13 @@ function triggerToLine(p, h, idx, commit, next){
   render();
   fxAfterMove(h.uid, before, true, next);
 }
-function pickOver(p, h, commit, next, onCancel){
+function pickOver(p, h, commit, next, onCancel, plain){
   var ov = overTargets(p, h);
+  // ダブルオーバービートを持つホロビトは、効果でオーバービートさせるときも、ダブルオーバービートを選べる（よくある質問④）。AI はふつうのオーバービート
+  if (!plain && !isAI(p) && canDob(h) && dobVerdicts(h, p, true).some(function(v){ return v.can; }))
+    return fxChoose("「" + nm(h) + "」をオーバービートで出します。通常のオーバービートか、ダブルオーバービートかを選んでください（コストは支払わない。公式Xの よくある質問④）",
+      ["通常のオーバービート（下にするホロビトを選ぶ）", "ダブルオーバービート（隣り合う2体を重ねる）"],
+      function(k){ if (k === 0) pickOver(p, h, commit, next, onCancel, true); else dobFree(p, h, commit, next, onCancel || battlePause); }, onCancel || battlePause, "オーバービート");
   if (isAI(p) && ov.length) return aiLater(function(){
     var t = aiOverTarget(p, h, ov); aiSay(p, "「" + nm(h) + "」を「" + nm(t) + "」の上にオーバービートで出す");
     triggerToLine(p, h, zoneOfCard(t).idx, commit, next); });
@@ -5158,12 +5197,12 @@ function aiTry(pi, c, idx, fn){
   try { return fn(); }
   finally { st.pop(); src.splice(at, 0, c); c.up = keep.up; c.turned = keep.turned; if (under) under.turned = keep.ut; }
 }
-// ダブルオーバービートを仮にしてみて数え、すぐ元に戻す（若いラインの束が上・空いたラインは詰める。doubleOverbeat と同じ形）
+// ダブルオーバービートを仮にしてみて数え、すぐ元に戻す（AI の出し方と同じ形: 第 i ラインに出し、もう一方の束は下に。第 i+1 ラインは空く）
 function aiTryDob(pi, mv, fn){
   var c = mv.c, src = findCard(c.uid).list, at = src.indexOf(c), L = state.players[pi].line, saved = L.slice(), i = mv.idx;
   var keep = { up:c.up, turned:c.turned, dr:c.dobRound, at:mv.top.turned, bt:mv.top2.turned };
   src.splice(at, 1);
-  L.splice(i, 2, L[i + 1].concat(L[i], [c])); L.push([]);
+  L[i] = L[i + 1].concat(L[i], [c]); L[i + 1] = [];   // dobPlace の AI と同じ: 第 i ラインに出し、もう一方は下に
   c.up = true; c.turned = false; c.dobRound = state.round; mv.top.turned = false; mv.top2.turned = false;
   try { return fn(); }
   finally {
@@ -6037,7 +6076,7 @@ function destHTML(uid, pi){
   // ダブルオーバービート（HB02-033）: 隣り合うライン2つの組ごとにボタンを出す
   if (c && loc && loc.zone === "hand" && pi === c.owner && isHolo(c) && canDob(c) && !playPhaseWhy(pi)){
     var dvs = dobVerdicts(c, pi), dwhy = [];
-    b += '<div class="costnote">ダブルオーバービート：隣り合うライン2つの一番上のホロビトを重ねて、その上に出します（若いラインが上・空いたラインは詰める。依頼者の判断）</div><div class="sgrid c2" style="margin-bottom:6px">';
+    b += '<div class="costnote">ダブルオーバービート：隣り合うライン2つの一番上のホロビトを重ねて、その上に出します（支払いのあと、どちらのラインに出すか・どちらを上に重ねるかを選びます。総合ルール 9.13）</div><div class="sgrid c2" style="margin-bottom:6px">';
     dvs.forEach(function(v){
       if (!v.can && dwhy.indexOf(v.why) < 0 && v.a && v.b) dwhy.push(v.why);
       b += '<button data-dob="' + v.i + '" data-cid="' + uid + '"' + (v.can ? "" : " disabled") + '>第' + (v.i + 1) + '・第' + (v.i + 2) + 'ライン<small class="lnsub">' + (v.can ? "ダブル・エナ " + v.need : "使えない") + '</small></button>';

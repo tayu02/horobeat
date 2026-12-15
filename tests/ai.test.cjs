@@ -105,7 +105,7 @@ async function run(label, viewport, touch, full){
   await wait(800);
   s=await S();
   ok(s.phase===1 && s.round===1 && s.players[1].line[0].length===1 && s.players[1].line[0][0].key==='HB02-088','フェイズは1つだけ進む（人の召喚フェイズで止まる）');
-  // ---- 4b. ダブルオーバービート（HB02-033。依頼者の判断 2026-12-11 で動かす。依頼者の指示「使えていいですよ」で AI も使う）----
+  // ---- 4b. ダブルオーバービート（HB02-033。総合ルール Ver.26.12.15 9.13。依頼者の指示「使えていいですよ」で AI も使う）----
   // ラインが埋まっていて、ふつうのオーバービートはエナが足りない（10−2＝8 > 6）。ダブルオーバービートなら出せる
   const R6=['HD01-001','HD01-001','HD01-001','HD01-001','HD01-001','HD01-001'];
   await setup({},{hand:['HB02-033'], ena:R6, line:[['HD01-001'],['HB01-001'],['HD01-005'],['HD01-005'],['HD01-001']], flags:{enaCharged:true}},{phase:0,first:1});
@@ -113,13 +113,13 @@ async function run(label, viewport, touch, full){
   s=await S();
   const dobL=s.players[1].line.map(st=>st.map(c=>c.key));
   const dobAt=dobL.findIndex(st=>st[st.length-1]==='HB02-033');
-  ok(dobAt>=0 && dobL[dobAt].length===3 && !dobL[4].length && !s.players[1].hand.length,'AI: ダブルオーバービートで出す（2体を重ね、空いたラインを詰める） '+JSON.stringify(dobL));
+  ok(dobAt>=0 && dobL[dobAt].length===3 && !dobL[dobAt+1].length && dobL.filter(st=>!st.length).length===1 && !s.players[1].hand.length,'AI: ダブルオーバービートで出す（2体を重ね、前のラインに出す。空いた後ろのラインは詰めない。総合ルール 9.13） '+JSON.stringify(dobL));
   ok((await log()).includes('ダブルオーバービートで出す') && s.players[1].ena.filter(c=>c.turned).length===10-dobL[dobAt].slice(0,2).reduce((n,k)=>n+({'HD01-001':2,'HB01-001':2,'HD01-005':3})[k],0),'AI: 記録に残り、エナは 10 −（2体のコストの合計）枚だけ使う');
   await pickAi('normal');
   await setup({},{hand:['HB02-033'], ena:R6, line:[['HD01-001'],['HB01-001'],['HD01-005'],['HD01-005'],['HD01-001']], flags:{enaCharged:true}},{phase:0,first:1});
   ok(await until(()=>state.phase===1,6000),'「ふつう」の AI も召喚フェイズを終える');
   s=await S();
-  ok(s.players[1].line.some(st=>st.length===3 && st[2].key==='HB02-033') && !s.players[1].line[4].length,'「ふつう」: 仮に重ねて見通しを数え、ダブルオーバービートで出す');
+  ok(s.players[1].line.some(st=>st.length===3 && st[2].key==='HB02-033') && s.players[1].line.filter(st=>!st.length).length===1,'「ふつう」: 仮に重ねて見通しを数え、ダブルオーバービートで出す');
   await pickAi('easy');
 
   // ---- 5. バトル: ワザ・ブースト（AI が先手なので先に使う）----

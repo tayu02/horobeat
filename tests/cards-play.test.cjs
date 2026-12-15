@@ -1301,8 +1301,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   let L33=await log();
   ok(L33.includes('自分 12000') && L33.includes('受けるダメージ：3') && L33.includes('トリプルダメージ 3'),'HB02-033: 勝つと相手プレイヤーに3ダメージ（1ではなく3）');
 
-  // ダブルオーバービート（資料にないところは依頼者の判断 2026-12-11。rules_guess.md B-4）
-  // 若いラインの束が上・空いたラインは詰める・2体のコストの合計が未満・支払いは差・色はふつうのオーバービートと同じ
+  // ダブルオーバービート（総合ルール Ver.26.12.15 9.13・公式Xの よくある質問④。色の条件だけは依頼者の判断 → rules_guess.md B-4）
+  // 2体のコストの合計が未満・支払いは差・どちらのラインに出すか、どちらを上に重ねるかを選ぶ・選ばなかったラインは空く
   const R6=['HD01-001','HD01-001','HD01-001','HD01-001','HD01-001','HD01-001'];
   await setup({hand:['HB02-033'], line:[[{k:'HB01-001',turned:true}],[{k:'HD02-009',turned:true}],['HD01-005'],['HD02-001']], ena:R6, heart:H5},{heart:H5});
   await tap(await inZone(0,'hand','HB02-033'));
@@ -1311,19 +1311,32 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await click('button[data-dob="0"]');
   ok((await q()).includes('ダブルオーバービート') && (await q()).includes('10 − 「雷獣 レオ」のコスト 2 − 「すやすやジャンボ」のコスト 2 ＝ 6'),'HB02-033: 支払う枚数は 10 −（2体のコストの合計）');
   await ans(0); await wait(300);
+  const o33=await opts();
+  ok(o33.length>=4 && o33[0].includes('第1ラインに出す') && o33[3].includes('第2ラインに出す'),'HB02-033: 支払ったら、どちらのラインに出すか・どちらを上に重ねるかを選ばせる（4通り） '+JSON.stringify(o33));
+  await ans(3); await wait(300);
   s=await S();
   const L0=s.players[0].line.map(st=>st.map(c=>c.key).join('>'));
-  ok(L0[0]==='HD02-009>HB01-001>HB02-033' && L0[1]==='HD01-005' && L0[2]==='HD02-001' && L0[3]==='' && L0[4]==='','HB02-033: 第1ライン（若いライン）の束が上、その上にレオジン。空いたラインは後ろを詰める '+JSON.stringify(L0));
+  ok(L0[0]==='' && L0[1]==='HD02-009>HB01-001>HB02-033' && L0[2]==='HD01-005' && L0[3]==='HD02-001','HB02-033: 第2ラインに出し、第1ラインの束（雷獣 レオ）を上に重ねる。第1ラインは空き、後ろのラインは詰めない '+JSON.stringify(L0));
   ok(s.players[0].ena.every(e=>e.turned) && !s.players[0].hand.some(c=>c.key==='HB02-033'),'HB02-033: エナ6枚を使用済みにして出す');
-  ok(!s.players[0].line[0][0].turned && !s.players[0].line[0][1].turned,'HB02-033: 重ねられた2体とも、ダウン状態を解除する（オーバービートされたものとして扱う）');
+  ok(!s.players[0].line[1][0].turned && !s.players[0].line[1][1].turned,'HB02-033: 重ねられた2体とも、ダウン状態を解除する（オーバービートされたものとして扱う）');
   ok(s.players[0].hand.length===1 && (await log()).includes('すやすやジャンボ'),'HB02-033: 重ねられたもう1体（すやすやジャンボ）の「オーバービートされるとき」も発動する（ダウンしていたので1枚引く）');
   await close();
   // ダブルオーバービートで出たラウンド中、自分の他のホロビトのうち、種族に「ファミリー」を含むものはダブルダメージを得る
-  ok((await badges(0,0)).includes('ダブルオーバービートで出た'),'HB02-033: ダブルオーバービートで出た印');
-  ok((await badges(0,1)).includes('ダブルダメージ') && !(await badges(0,2)).includes('ダブルダメージ'),'HB02-033: フウガ・ファミリーのホロビトはダブルダメージを得る。スザク・ブラッドは得ない');
-  ok(await p.evaluate(()=>aiDD(state.players[0].line[1][0]))===2,'HB02-033: 得たダブルダメージは、バトルのダメージの計算でも数える');
+  ok((await badges(0,1)).includes('ダブルオーバービートで出た'),'HB02-033: ダブルオーバービートで出た印');
+  ok((await badges(0,2)).includes('ダブルダメージ') && !(await badges(0,3)).includes('ダブルダメージ'),'HB02-033: フウガ・ファミリーのホロビトはダブルダメージを得る。スザク・ブラッドは得ない');
+  ok(await p.evaluate(()=>aiDD(state.players[0].line[2][0]))===2,'HB02-033: 得たダブルダメージは、バトルのダメージの計算でも数える');
   await p.evaluate(()=>{ state.round++; render(); });
-  ok(!(await badges(0,1)).includes('ダブルダメージ') && !(await badges(0,0)).includes('ダブルオーバービートで出た'),'HB02-033: 次のラウンドには得ていない');
+  ok(!(await badges(0,2)).includes('ダブルダメージ') && !(await badges(0,1)).includes('ダブルオーバービートで出た'),'HB02-033: 次のラウンドには得ていない');
+  // トリガーなどの効果でオーバービートさせるときも、通常かダブルかを選べる。ダブルでもコストは支払わない（よくある質問④）
+  await setup({hand:['HB02-033'], line:[['HB01-001'],['HD01-001']], ena:[{k:'HD01-001',turned:true}]});
+  await p.evaluate(()=>{ pickOver(0, state.players[0].hand[0], function(){}, function(){ window.__pod=1; }); });
+  await wait(300);
+  const oT=await opts();
+  ok(oT[0].includes('通常のオーバービート') && oT[1].includes('ダブルオーバービート'),'HB02-033: 効果でオーバービートさせるときは、通常かダブルかを選ばせる '+JSON.stringify(oT));
+  await ans(1); await wait(300); await ans(0); await wait(400);
+  s=await S();
+  ok(s.players[0].line[0].map(c=>c.key).join('>')==='HD01-001>HB01-001>HB02-033' && !s.players[0].line[1].length && s.players[0].ena[0].turned,'HB02-033: ダブルオーバービートで出る（2体を重ね、コストは支払わない。エナはそのまま）');
+  await close();
   // 出せない組: 合計がコスト未満でない（7＋3＝10）／オーバービートできないホロビト（弾合 ダンゾウ）
   await setup({hand:['HB02-033'], line:[['HD01-017'],['HD01-005'],['PR-010']], ena:R6, heart:H5},{heart:H5});
   await tap(await inZone(0,'hand','HB02-033'));
