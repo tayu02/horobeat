@@ -1694,7 +1694,28 @@ var PART_FX = {
       fxChoose("このバトルで使われていたコスト" + a.n + "のワザを" + a.m + "枚選んでください。",
         cands.map(nm), function(i){ pick(cands[i]); },
         function(){ x.sel = null; fxLog("選ぶ処理は手で行う"); next(); }); } },
-  may_use_on_next_line:    { how:"手動", why:"「次のライン」が番号の次のラインか、次にバトルするラインかが印字にも公式の資料にも書かれていないため、未実装（→ rules_guess.md B-5）。コストは支払わず、ワザの使う条件は使うラインで満たす必要があり、使ったワザはワザゾーンへ移ってバトルのあと墓地へ行くことは、公式サイトのよくある質問で分かっている。選んだカードだけ記録に残す" },
+  may_use_on_next_line:    { how:"選択", why:"選んだワザを、次のライン（1つ後ろのライン。総合ルール Ver.26.12.15 4.9.2.5.1）の自分のホロビトが使ったことにするか聞く（「使ってもよい」）。コストは支払わない（9.12.1）。ワザの使う条件はそのラインのホロビトで確かめ、満たさなければ使えず元のゾーンにとどまる（公式サイトのよくある質問）。そのラインにホロビトがいなければ使えない（印字の注記）。使ったワザはこのバトルのあと墓地に置かず、次のラインのバトルで使ったワザとしてワザゾーンに残し、そのバトルのあと墓地に置く",
+    run:function(x, a, next){
+      var c = x.sel && x.sel[0], B = state.battle;
+      if (!c) return next();
+      if (!B || B.line === undefined){ fxLog("バトルの外なので、「次のライン」が決まらない。使うなら手で処理する"); return next(); }
+      var ni = B.line + 1, u = ni < LINE_COUNT ? lineTop(x.pi, ni) : null;
+      if (!u || !u.up || !isHolo(u)){ fxLog("次のライン（第" + (ni + 1) + "ライン）に自分のホロビトがいないので、ワザは使えない（印字の注記）"); return next(); }
+      var use = function(){
+        fxLog("「" + nm(c) + "」を、次のライン（第" + (ni + 1) + "ライン）の「" + nm(u) + "」に使う（総合ルール 4.9.2.5.1「次のライン」＝1つ後ろのライン）");
+        useWaza(c.uid, u, function(used){
+          if (used){
+            var Bn = state.battle;
+            Bn.used[x.pi] = Bn.used[x.pi].filter(function(v){ return v !== c.uid; });
+            Bn.carry = Bn.carry || [[], []]; Bn.carry[x.pi].push(c.uid);
+          }
+          render(); next();
+        }, { free:true });
+      };
+      if (isAI(x.pi)) return aiLater(function(){ aiSay(x.pi, "次のラインのホロビトにワザを使う"); use(); });
+      fxChoose("「" + nm(c) + "」を、次のライン（第" + (ni + 1) + "ライン）の「" + nm(u) + "」に使いますか？（コストは支払わない。使う条件はそのホロビトで確かめる）",
+        ["使う", "使わない"], function(k){ if (k === 0) use(); else { fxLog("次のラインには使わなかった"); next(); } }, function(){ fxLog("次のラインには使わなかった"); next(); });
+    } },
   own_holobito_destroyed_this_round: { how:"自動", why:"このラウンドに自分のホロビトが破壊されたかを、シミュレーターが覚えている（破壊のたびに記録。ラウンドが変われば消える）",
     cond:function(x){ var L = state.lostThisRound; return L && L.r === state.round && L.p[x.pi] ? YES : NO; } },
   this_card_to_ena_used:   { how:"自動", why:"このカード（ワザ）を自分のエナゾーンに使用済み（横向き）で置く。ワザゾーンにあるなら、墓地へ置く手順（6.3.2.13）より前に移るので、墓地へは行かない",
@@ -2907,7 +2928,7 @@ function useWaza(uid, user, done, opt){
   function place(){
     var from = zoneOfCard(w).zone;
     moveCard(w.uid, pi, "waza"); w.up = true; w.turned = true;
-    fxLog("「" + d.name + "」を" + (from !== "hand" ? wazaFromLabel(from) + "から" : "") + "ワザゾーンに横向きで置いた");
+    fxLog(from === "waza" ? "「" + d.name + "」はワザゾーンに置いたまま使う" : "「" + d.name + "」を" + (from !== "hand" ? wazaFromLabel(from) + "から" : "") + "ワザゾーンに横向きで置いた");
     record();
   }
   function record(){
@@ -2983,7 +3004,9 @@ function askNextFirst(why, cont){
 function bStart(){
   var b = state.battle, i = b.line, t = [lineTop(0, i), lineTop(1, i)], L = "第" + (i + 1) + "ライン";
   b.users = [t[0] ? t[0].uid : null, t[1] ? t[1].uid : null];
-  b.used = [[], []]; b.boosts = [[], []]; b.ask = {}; b.done = {}; b.turn = state.first;
+  // 前のラインのバトルの終わりに「次のラインに使った」ワザ（山姥ヤマヒメ HB01-077）は、このバトルで使ったワザとして数える
+  var carry = b.carry || [[], []]; delete b.carry;
+  b.used = [carry[0].slice(), carry[1].slice()]; b.boosts = [[], []]; b.ask = {}; b.done = {}; b.turn = state.first;
   delete b.winner; delete b.noBarrier; delete b.pw; delete b.dmg; delete b.dmgHits; delete b.shown; delete b.passed;
   if (!t[0] && !t[1]){
     // いずれかのプレイヤーのホロビトがいるラインだけを処理する（総合ルール 6.3.1.2）
@@ -2994,7 +3017,13 @@ function bStart(){
     }
     state.battle.line++; return battleRun();
   }
-  t.forEach(function(c){ if (c){ delete c.wazaUsed; delete c.boostUsed; } });
+  // 前のバトルの記録は消す。ただし、前のラインのバトルの終わりに「次のラインに使った」ワザ（山姥ヤマヒメ）は残す
+  t.forEach(function(c, p){
+    if (!c) return;
+    var keep = wazaUsesOf(c).filter(function(u){ return b.used[p].indexOf(u.uid) >= 0; });
+    if (keep.length) c.wazaUsed = keep; else delete c.wazaUsed;
+    delete c.boostUsed;
+  });
   if (!t[0] || !t[1]){
     var w = t[0] ? 0 : 1;
     fxLog(L + "：" + SIDE_NAME[w] + "の「" + nm(t[w]) + "」だけがいる → 不戦勝（勝ちとなり、ダメージを与えられる。手引書）");
@@ -3751,8 +3780,9 @@ function bEnd(){
   // 使ったワザ・ブーストは、バトルが終わったとき墓地に置く（手引書）
   var n = 0;
   [0, 1].forEach(function(p){
+    var keep = B.carry ? B.carry[p] : [];
     B.used[p].concat(B.boosts ? B.boosts[p] : []).forEach(function(uid){
-      var f = findCard(uid); if (!f || zoneOfCard(f.card).zone !== "waza") return;
+      var f = findCard(uid); if (!f || zoneOfCard(f.card).zone !== "waza" || keep.indexOf(uid) >= 0) return;
       moveCard(uid, f.card.owner, "grave"); f.card.turned = false; n++;
     });
     var u = B.users[p] && findCard(B.users[p]); if (u){ delete u.card.wazaUsed; delete u.card.boostUsed; }

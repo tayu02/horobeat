@@ -812,12 +812,26 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await close();
 
   // HB01-077 山姥ヤマヒメ: バトルが終わったとき、このバトルで使われていたコスト1のワザを1枚選ぶ。
-  // 「次のラインに使ってもよい」は未確定のため処理しない
-  await setup({hand:['HB01-076'], line:[['HB01-077']], ena:[B()], heart:H5},{line:[['HD01-001']], heart:H5});
+  // そのカードを次のライン（1つ後ろのライン。総合ルール Ver.26.12.15 4.9.2.5.1）に使ってもよい（コストは支払わない）
+  await setup({hand:['HB01-076'], line:[['HB01-077'],['HD01-001']], ena:[B()], heart:H5},{line:[['HD01-001'],['HD01-001']], heart:H5});
   await battle(); await choose('無知の視');
   ok((await log()).includes('無知の視 を選んだ')||(await opts()).some(t=>t.includes('無知の視')),'HB01-077: バトルが終わったとき、このバトルで使われたコスト1のワザを選ばせる');
+  if((await opts()).some(t=>t.includes('無知の視')) && !(await q()).includes('次のライン')) await choose('無知の視');
+  ok((await q()).includes('次のライン（第2ライン）の「レオまる」に使いますか'),'HB01-077: 次のライン（第2ライン）の自分のホロビトに使うか聞く');
+  await choose('使う');
+  for (let i=0;i<4 && (await opts()).some(t=>t.startsWith('パス'));i++) await choose('パス');
+  let L77=await log(); s=await S();
+  ok(L77.includes('「無知の視」を、次のライン（第2ライン）の「レオまる」に使う') && L77.includes('コストは支払わない'),'HB01-077: 次のラインのホロビトが使う（コストは支払わない）');
+  ok(/自分 5000（[^）]*ワザ「無知の視」\+3000/.test(L77),'HB01-077: 第2ラインのバトルで、レオまるのパワーに無知の視の +3000 を足す（2000＋3000＝5000） '+L77.slice(-500));
+  if((await opts()).some(t=>t.includes('使わずに手札に'))) await choose('使わずに手札に');
+  s=await S();
+  ok(s.players[0].grave.some(c=>c.key==='HB01-076') && (await log()).includes('ワザゾーンに置いたまま使う'),'HB01-077: 第2ラインのバトルが終わると、無知の視は墓地へ');
+  await close();
+  // 次のラインに自分のホロビトがいなければ使えない（印字の注記）
+  await setup({hand:['HB01-076'], line:[['HB01-077']], ena:[B()], heart:H5},{line:[['HD01-001'],['HD01-001']], heart:H5});
+  await battle(); await choose('無知の視');
   if((await opts()).some(t=>t.includes('無知の視'))) await choose('無知の視');
-  ok((await log()).includes('シミュレーターでは処理しません'),'HB01-077: 「次のラインに使ってもよい」は未確定のため処理せず、手で処理するよう案内する');
+  ok((await log()).includes('次のライン（第2ライン）に自分のホロビトがいないので、ワザは使えない'),'HB01-077: 次のラインに自分のホロビトがいなければ使えない');
   await close();
   // 相手が使ったワザは選べない（持ち主が明記されていなければ自分のカード。総合ルール 8.2.1、公式サイトのよくある質問「山姥ヤマヒメ」）
   await setup({line:[['HB01-077']], heart:H5},{hand:['HB01-076'], line:[['HD01-001']], ena:[B()], heart:H5});
