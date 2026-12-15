@@ -701,6 +701,18 @@
     "note_same_name_one_kind": {
       "role": "補足",
       "text": "（同名のカードは1種類として数える）"
+    },
+    "dob_entered": {
+      "role": "発火条件2",
+      "text": "ダブルオーバービートで出た"
+    },
+    "deck_top_n_to_ena_used": {
+      "role": "効果",
+      "text": "自分の山札の上から{n}枚を自分のエナゾーンに使用済みで置く"
+    },
+    "return_selected_to_hand": {
+      "role": "効果",
+      "text": "手札に戻す"
     }
   }
 }

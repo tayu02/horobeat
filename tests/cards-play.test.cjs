@@ -1628,6 +1628,29 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok((await S()).phase===2,'HB02-088: 召喚フェイズ中でなければ、フェイズは終了しない');
   await close();
 
+  // HB02-099 邪蛛双重 八十雲: ダブルオーバービート／ダブルオーバービートで出たとき、山札の上から3枚をエナゾーンに使用済みで置く。その後、自分のエナを2枚選び、手札に戻す
+  const B7=['HB01-074','HB01-074','HB01-074','HB01-074','HB01-074','HB01-074','HB01-074'];
+  await setup({hand:['HB02-099'], line:[['HB01-001'],['HD01-001']], ena:B7, deck:['HD02-001','HD02-003','HD02-009']});
+  await tap(await inZone(0,'hand','HB02-099'));
+  await click('button[data-dob="0"]');
+  ok((await q()).includes('11 − 「雷獣 レオ」のコスト 2 − 「レオまる」のコスト 2 ＝ 7'),'HB02-099: 支払う枚数は 11 −（2＋2）＝ 7');
+  await ans(0); await wait(300); await ans(0); await wait(400);
+  s=await S();
+  ok(s.players[0].ena.length===10 && ['HD02-001','HD02-003','HD02-009'].every(k=>s.players[0].ena.some(c=>c.key===k&&c.turned)),'HB02-099: ダブルオーバービートで出たとき、山札の上から3枚をエナゾーンに使用済みで置く');
+  pk=await picks();
+  ok(pk.length===10,'HB02-099: その後、自分のエナを選ばせる（2枚）');
+  await tap(pk[0]); pk=await picks(); await tap(pk[0]);
+  s=await S();
+  ok(s.players[0].hand.length===2 && s.players[0].ena.length===8,'HB02-099: 選んだエナ2枚を手札に戻す');
+  ok((await badges(0,0)).includes('ダブルダメージ'),'HB02-099: 説明のない「ダブルダメージ」も印が出る');
+  await close();
+  // ふつうに出たとき（ダブルオーバービートではない）は発動しない
+  await setup({hand:['HB02-099'], ena:B7, deck:['HD02-001','HD02-003','HD02-009']});
+  await moveTo(await inZone(0,'hand','HB02-099'),'line',0);
+  s=await S();
+  ok(s.players[0].ena.length===7 && (await picks()).length===0,'HB02-099: ダブルオーバービートで出たのでなければ発動しない');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();

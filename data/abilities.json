@@ -2682,6 +2682,45 @@
       ]
     }
   ],
+  "HB02-099": [
+    {
+      "keyword": "double_overbeat"
+    },
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "dob_entered"
+      },
+      "effects": [
+        {
+          "part": "deck_top_n_to_ena_used",
+          "args": {
+            "n": 3
+          },
+          "then": "。"
+        },
+        {
+          "part": "select_own",
+          "args": {
+            "what": "エナ",
+            "n": 2,
+            "unit": "枚"
+          },
+          "lead": "after_that"
+        },
+        "return_selected_to_hand"
+      ]
+    },
+    {
+      "keyword": "double_damage",
+      "bare": true
+    },
+    {
+      "effects": [
+        "cannot_be_overbeaten_no_comma"
+      ]
+    }
+  ],
   "PR-004": [
     {
       "trigger": {
