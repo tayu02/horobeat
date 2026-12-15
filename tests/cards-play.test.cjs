@@ -731,6 +731,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   s=await S();
   ok(!s.players[0].grave.some(c=>c.key==='HB01-088') && s.players[0].ena.some(c=>c.key==='HB01-088'&&!c.turned),
      'HB01-088: ダウン中に負けて破壊された → 墓地ではなく自分のエナに未使用（縦向き）で置かれる');
+  ok((await log()).includes('7.4.1.2') && !(await log()).includes('【来たる！ 恐怖の蜘蛛】'),'HB01-088: 「墓地に置くかわりに」は発動する効果ではなく置き換えとして、すぐに行う（総合ルール 7.4.1.2）');
   await close();
 
   // HB01-078 ナグレと用心棒ヘッドブル: 出たとき、手札からコスト2以上のワザ1枚を捨ててもよい。

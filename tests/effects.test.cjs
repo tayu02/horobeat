@@ -81,6 +81,19 @@ async function run(label, viewport, touch){
   ok(choose===3 && (await p.evaluate(()=>document.querySelector('#sheet .fxq').textContent)).includes('7.8.4'),'同時に2つ発動（どちらも自分の効果）→ 自分が順番を選ぶ画面（2択＋中断。総合ルール 7.8.4）');
   await clickSheet('button[data-fxa="1"]'); await wait(100);
   s=await S(); ok(s.players[0].deck.length===8,'順番を選ぶと、残りも続けて処理され合計2枚引く');
+  // 5b. 同じカードの、発動条件が同じ効果は、上から順に発動し、間に割り込ませない（総合ルール Ver.26.12.15 7.8.5）。
+  // いまのカードには例がないので、レオまるの能力を「出たとき、1枚引く」×2 にして確かめる（試験のあとで元に戻す）
+  await p.evaluate(()=>{ window.__am=ABILITY_MAP['HD01-001']; ABILITY_MAP['HD01-001']=[window.__am[0], window.__am[0]]; });
+  await setup({hand:['HD01-001'], line:[[{k:'HD02-009',turned:true}]]},{});
+  s=await S(); await moveTo(s.players[0].hand[0].uid,'line',0);
+  const ch2=await p.evaluate(()=>[...document.querySelectorAll('#sheet button[data-fxa]')].map(b=>b.textContent));
+  ok(ch2.length===3 && ch2.filter(t=>t.includes('レオまる')).length===1,'同じカードの同じきっかけの効果が2つあっても、選ぶのはそのカードの1つ目だけ（2択＋中断） '+JSON.stringify(ch2));
+  await clickSheet('button[data-fxa="0"]'); await wait(150);
+  const L5=await log();
+  const iL=[...L5.matchAll(/【([^】]+)】/g)].map(m=>m[1]);
+  s=await S();
+  ok(s.players[0].deck.length===7 && iL.join(',')==='レオまる,レオまる,すやすやジャンボ','レオまるの2つの効果が続けて処理され、すやすやジャンボはそのあと（割り込まない）。合計3枚引く '+JSON.stringify(iL));
+  await p.evaluate(()=>{ ABILITY_MAP['HD01-001']=window.__am; });
 
   // 6. 常時の効果の印: 第2〜5ラインにいるなら +2500
   await setup({line:[['HD01-005']]},{});

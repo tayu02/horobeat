@@ -1822,12 +1822,12 @@ var PART_FX = {
       if (!c){ fxLog(SIDE_NAME[x.pi] + "の山札が0枚なので、置くカードがない"); return next(); }
       moveCard(c.uid, c.owner, "ena"); c.up = true; c.turned = false;
       fxLog(SIDE_NAME[x.pi] + "は山札の一番上の「" + nm(c) + "」をエナに未使用（縦向き）で置いた"); render(); next(); } },
-  instead_of_grave_to_ena_used: { how:"自動", why:"墓地ではなく自分のエナに使用済み（横向き）で置く。シミュレーターは一度墓地に置いてから移すので、記録には2つの動きが残る",
+  instead_of_grave_to_ena_used: { how:"自動", why:"墓地ではなく自分のエナに使用済み（横向き）で置く。シミュレーターは一度墓地に置いてから移すので、記録には2つの動きが残る。発動する効果ではなく、墓地へ送る処理の置き換え（総合ルール Ver.26.12.15 7.4.1.2）なので、ほかの「破壊されたとき」と順番を選ばずにすぐ行う",
     run:function(x, a, next){
       var c = x.card;
       moveCard(c.uid, c.owner, "ena"); c.up = true; c.turned = true;
       fxLog(nm(c) + " を墓地に置くかわりに、自分のエナに使用済み（横向き）で置いた"); render(); next(); } },
-  instead_of_grave_to_ena_unused: { how:"自動", why:"墓地ではなく自分のエナに未使用（縦向き）で置く。シミュレーターは一度墓地に置いてから移すので、記録には2つの動きが残るが、最後の状態は印字どおり",
+  instead_of_grave_to_ena_unused: { how:"自動", why:"墓地ではなく自分のエナに未使用（縦向き）で置く。シミュレーターは一度墓地に置いてから移すので、記録には2つの動きが残るが、最後の状態は印字どおり。発動する効果ではなく、墓地へ送る処理の置き換え（総合ルール Ver.26.12.15 7.4.1.2）なので、ほかの「破壊されたとき」と順番を選ばずにすぐ行う",
     run:function(x, a, next){
       var c = x.card;
       moveCard(c.uid, c.owner, "ena"); c.up = true; c.turned = false;
@@ -2383,7 +2383,18 @@ function runQueue(q, done){
   if (!grp.length) grp = q.slice();
   var mixed = grp.length < q.length && !q._told;
   if (mixed){ q._told = true; fxLog("同時に発動した効果は、先手（" + SIDE_NAME[f] + "）の効果から処理する（総合ルール 7.8.3）"); }
-  var go = function(t){ q.splice(q.indexOf(t), 1); fire(t, function(){ runQueue(q, done); }); };
+  // 同じカードの、発動条件が同じ効果は、カードの上に書かれているものから順に発動し、間に別のカードの効果を割り込ませない（総合ルール Ver.26.12.15 7.8.5・7.8.5.1）。
+  // triggersOf は印字の順に並べるので、選ぶのは各カードの最初の1つだけ。それを処理したら、同じカードの残りを続けて処理する
+  var key = function(t){ return t.card && t.ev ? t.card.uid + "@" + t.ev : null; };
+  var go = function(t){
+    q.splice(q.indexOf(t), 1);
+    fire(t, function(){
+      var k = key(t), nx = k && q.filter(function(u){ return key(u) === k; })[0];
+      if (nx) return go(nx);
+      runQueue(q, done);
+    });
+  };
+  grp = grp.filter(function(t, i){ var k = key(t); return !k || grp.findIndex(function(u){ return key(u) === k; }) === i; });
   if (grp.length === 1) return go(grp[0]);
   var who = own(grp[0]) === 0 || own(grp[0]) === 1 ? SIDE_NAME[own(grp[0])] : "";
   fxChoose("同時に " + grp.length + " つの" + (who ? who + "の" : "") + "効果が発動します。処理する順番は" + (who ? who : "使用者") + "が選びます（総合ルール 7.8.4）。先に処理するものを選んでください。",
@@ -2401,7 +2412,7 @@ function triggersOf(card, event, why, test){
       if (r.part !== event) return;
       var a = r.args || {};
       if (test && !test(a)) return;
-      out.push({ card:card, ab:firedAb(ab, t), why: typeof why === "function" ? why(a) : why });
+      out.push({ card:card, ab:firedAb(ab, t), ev:event, why: typeof why === "function" ? why(a) : why });
     });
   });
   return out;
@@ -3343,7 +3354,15 @@ function afterDestroy(c, next){
   var L = state.lostThisRound;
   if (!L || L.r !== state.round) L = state.lostThisRound = { r:state.round, p:[false, false] };
   if (c && (c.owner === 0 || c.owner === 1)) L.p[c.owner] = true;
-  runQueue(fxOn() ? triggersOf(c, "destroyed", "破壊された") : [], next);
+  var all = fxOn() ? triggersOf(c, "destroyed", "破壊された") : [];
+  // 「破壊されたとき、墓地に置くかわりに」（HB01-088・HD03-010）は発動する効果ではなく、墓地へ送る処理の置き換え（総合ルール Ver.26.12.15 7.4.1.2）。
+  // ほかの効果と順番を選ばず、すぐに行う
+  var isRep = function(t){ return (t.ab.effects || []).some(function(e){ return /^instead_of_grave_/.test(refOf(e).part); }); };
+  all.filter(isRep).forEach(function(t){
+    (t.ab.effects || []).forEach(function(e){ e = refOf(e); if (/^instead_of_grave_/.test(e.part)) PART_FX[e.part].run(ctxOf(c), e.args || {}, function(){}); });
+    fxLog("（「墓地に置くかわりに」は発動する効果ではなく、墓地へ送る処理の置き換え。総合ルール 7.4.1.2）");
+  });
+  runQueue(all.filter(function(t){ return !isRep(t); }), next);
 }
 // 聞いて答えを覚える（再開したときに聞き直さない）
 function askOnce(key, q, yes, no, cb){
