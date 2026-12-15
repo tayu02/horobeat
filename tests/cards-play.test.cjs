@@ -618,8 +618,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await setup({hand:['HB01-062'], line:[['HD02-001','HD02-001','HD02-003']], ena:['HD02-001','HD02-001'], heart:H5},{line:[['HD01-001']], heart:H5});
   await battle(); await choose('不死の永炎');
   ok((await log()).includes('自分 8000'),'HB01-062: 下が2枚なら使える（4000＋ワザ 4000）');
-  await choose('+1 する');
-  ok((await log()).includes('受けるダメージ：2'),'HB01-062: 勝ったので、与えるダメージを+1して2');
+  ok((await log()).includes('受けるダメージ：2'),'HB01-062: 勝ったので、聞かずに与えるダメージを+1して2（ワザの「このホロビト」は使ったホロビト。依頼者の判断）');
   await choose('使わずに手札に');
 
   // HB01-056 怪鳥 シビロ: このホロビトはワザを使えない／相手のホロビトがワザを使っているなら +4000
@@ -680,9 +679,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await setup({hand:['HB01-028'], line:[['HB01-001'],['HD01-001'],['HD01-001'],['HD01-001']], ena:[R(),R()], heart:H5},{line:[['HD01-001']], heart:H5});
   await battle(); await choose('雷桜迅雷');
   ok((await log()).includes('自分 8000'),'HB01-028: 4体いれば使える（4000＋ワザ 4000）');
-  ok((await q()).includes('+1 しますか'),'HB01-028: 勝ったので「与えるダメージを+1する」を足すか聞く（「このホロビト」が誰かは印字から分からない）');
-  await choose('+1 する');
-  ok((await log()).includes('受けるダメージ：2'),'HB01-028: 「+1 する」→ ダメージは2');
+  ok(!(await q()).includes('+1 しますか') && (await log()).includes('受けるダメージ：2'),'HB01-028: 勝ったので、聞かずに「与えるダメージを+1する」→ ダメージは2（依頼者の判断）');
   await choose('使わずに手札に');
 
   // HB01-019 以心電心（HB01-019）: 共鳴：ライガ。HD01-013 と同じ文面で、左辺は +2000
@@ -714,8 +711,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok((await log()).includes('コスト 2（青）') && (await log()).includes('（青1・赤1）'),'うつし身の撃: 他のワザを使ったあとなら使える → コスト2（青）。残りのエナ（青1・赤1）で払う（色の内訳が1通りなので聞かない）');
   // 2026-11-19 に鮮明な画像で左辺（+4000）が読めたので、パワーを計算できるようになった（以前は結果を聞いていた）
   ok((await log()).includes('自分 13000'),'うつし身の撃: 左辺が読めたので 4000＋電光攻火5000＋うつし身4000 ＝ 13000 を計算する');
-  ok((await q()).includes('+1 しますか'),'うつし身の撃: 勝ったので「ダメージを+1する」の条件は満たす。「このホロビト」が誰かは印字から分からないので、足すか聞く');
-  await choose('+1 する');
+  // ワザの「このホロビト」は、このワザを使ったホロビト（依頼者の判断 2026-12-15）なので、聞かずに足す
+  ok(!(await q()).includes('+1 しますか') && (await log()).includes('ワザ「合術 うつし身の撃」+1'),'うつし身の撃: 勝ったので「ダメージを+1する」。「このホロビト」は使ったホロビトとして、聞かずに足す');
   ok((await log()).includes('受けるダメージ：2') && (await q()).includes('ハートから破壊された') && (await q()).includes('レオまる'),'うつし身の撃: ダメージは2。1ダメージを2回入れるので、一番上のハートがダウンしてから破壊される');
   await choose('使わずに手札に');
 
@@ -1257,9 +1254,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   for(const [k,nm2,col] of [['PR-014','雷風怒濤',R()],['PR-027','長距離','HB01-061']]){
     await setup({hand:[k], line:[['HB01-064']], ena:[col,col,col], heart:H5},{line:[['HD01-001']], heart:H5});
     await battle(); await choose(nm2);
-    ok((await q()).includes('+1 しますか'),k+': 勝ったので「ダメージを+1する」を足すか聞く');
-    await choose('+1 する');
-    ok((await log()).includes('受けるダメージ：3')||(await log()).includes('受けるダメージ：2'),k+': ダメージが+1される');
+    ok(!(await q()).includes('+1 しますか') && ((await log()).includes('受けるダメージ：3')||(await log()).includes('受けるダメージ：2')),k+': 勝ったので、聞かずにダメージが+1される（依頼者の判断）');
     await close();
   }
   // PR-037 以心電心: 共鳴：ライガ → 使ったとき1枚引く／このワザのパワーを+1000する

@@ -1677,7 +1677,7 @@ var PART_FX = {
     badge:function(){ return "手札からはオーバービート不可"; } },
   cannot_play_without_neighbor_power: { how:"自動", why:"出し先の隣のライン（内側と外側）の一番上のホロビトのパワーを見る。バトル中のラインのホロビトは、ワザゾーンのワザ・ブーストを足したパワーで見る（チェック処理の間も同じ。公式サイトのよくある質問「ヨスズメ」）。トリガーで出すときも同じ条件で見る。読めないカードや、パワーを変える効果を持つカードが隣にいるときは判定できないと伝える",
     badge:function(a){ return "隣に " + a.n + " 以上が必要"; } },
-  damage_to_opponent_plus: { how:"質問", why:"バトルで相手プレイヤーにダメージを与えるときに、足すか聞く（ワザの印字の「このホロビト」がどのホロビトを指すかは印字からは分からない）" },
+  damage_to_opponent_plus: { how:"自動", why:"バトルで相手プレイヤーにダメージを与えるときに、条件を満たしていれば足す。ワザの印字の「このホロビト」は、このワザを使ったホロビト（合術 うつし身の撃 HB01-094 など。依頼者の判断 2026-12-15 → rules_guess.md B-5）" },
   select_waza_in_this_battle: { how:"選択", why:"このバトルで使われたワザは、シミュレーターが記録している（B.used）。印字のコストで絞る。選べるのは自分が使ったワザだけ（持ち主が明記されていないカードは自分のカード。総合ルール 8.2.1、公式サイトのよくある質問「山姥ヤマヒメ」）",
     run:function(x, a, next){
       var B = state.battle, cands = [];
@@ -3424,9 +3424,8 @@ function playerDamage(p, next, calcOnly){
       var it = items.shift(), x = ctxOf(it.card); x.user = W; x.won = true;
       var ok = (it.ab.conditions || []).every(function(r){ return condOf(x, r) === YES; });
       if (!ok) return nx();
-      askOnce("plus:" + it.card.uid, "ワザ「" + nm(it.card) + "」の「" + abBrief(it.ab) + "」：このバトルに勝ったので条件を満たしています。" +
-        "ワザの印字の「このホロビト」が、このワザを使った「" + nm(W) + "」を指すかは、印字からは分かりません。相手プレイヤーに与えるダメージに +" + it.n + " しますか？",
-        "+" + it.n + " する", "しない", function(y){ if (y){ plus += it.n; why.push("ワザ「" + nm(it.card) + "」+" + it.n); } nx(); });
+      // ワザの印字の「このホロビト」は、このワザを使ったホロビト（依頼者の判断 2026-12-15。rules_guess.md B-5）。聞かずに足す
+      plus += it.n; why.push("ワザ「" + nm(it.card) + "」+" + it.n); nx();
     })();
   }
   // 「自分の第Nラインにいる他のホロビトがバトルに勝ったなら、そのホロビトが相手プレイヤーに与えるダメージを+M する」（HB02-055）
