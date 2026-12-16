@@ -717,6 +717,10 @@
     "damage_to_opponent_heart": {
       "role": "効果",
       "text": "相手のハートに{n}ダメージを与える"
+    },
+    "return_it_to_hand": {
+      "role": "効果",
+      "text": "それを手札に戻す"
     }
   }
 }

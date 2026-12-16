@@ -1446,6 +1446,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   s=await S();
   ok(s.players[0].hand.some(c=>c.key==='HB02-090') && s.players[1].hand.some(c=>c.key==='HD01-001') && !s.players[0].line[0].length,'HB02-090: 正面（レオまる・コスト2）の一番上と自分を、それぞれの持ち主の手札に戻す');
   ok(s.players[1].line[0].length===1 && s.players[1].line[0][0].key==='HD01-005','HB02-090: 正面の束の下のカード（疾風のカマイチ）はラインに残る');
+  ok(s.players[1].line[0][0].turned,'HB02-090: 残った疾風のカマイチは、戻したレオまる（負けてダウンしていた）の状態を引き継いでダウンのまま（総合ルール 9.10.3）');
   await close();
   await setup({line:[['HB02-090']], heart:H5},{line:[['HB01-061']], heart:H5});
   await battle(); await close();
@@ -1666,6 +1667,32 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await tap(await inZone(0,'hand','PR-039'));
   await click('button[data-dob="0"]'); await ans(0); await wait(300); await ans(0); await wait(400);
   ok((await S()).winner===undefined,'PR-039: 相手のハートが0枚でも、この効果ではトドメを刺せない');
+  await close();
+
+  // HB02-089 滅獣 ヤソ: 出たとき、自分のギャングのホロビトを1体選び、1ダメージ／破壊されたとき、正面のホロビトの一番上のカードを破壊する
+  await setup({hand:['HB02-089'], line:[['HD03-002'],['HB01-001']]});
+  await moveTo(await inZone(0,'hand','HB02-089'),'line',2);
+  pk=await picks(); s=await S();
+  ok(pk.length===2 && pk.includes(s.players[0].line[0][0].uid) && pk.includes(s.players[0].line[2][0].uid),'HB02-089: 出たとき、自分のギャングのホロビト（配管工アゲルとクラゲ火・ヤソ自身）を選ばせる（ライガ・ファミリーは出さない）');
+  await tap(s.players[0].line[0][0].uid);
+  ok((await S()).players[0].line[0][0].turned,'HB02-089: 選んだホロビトに1ダメージ（ダウン）');
+  await close();
+  // 破壊されたとき: 正面の束の一番上（樹霊千年 巨ダマ）だけを破壊する。下のレオまるは、巨ダマの状態（ダウンしていない）のまま残る（総合ルール 9.10.3）
+  await setup({line:[[{k:'HB02-089',turned:true}]], heart:H5},{line:[['HD01-001','HB01-061']], heart:H5});
+  await battle();
+  for (let i=0;i<3 && (await opts()).some(t=>t.includes('使わずに手札に'));i++) await choose('使わずに手札に');
+  s=await S();
+  ok(s.players[0].grave.some(c=>c.key==='HB02-089') && s.players[1].grave.some(c=>c.key==='HB01-061') && s.players[1].line[0].length===1 && s.players[1].line[0][0].key==='HD01-001' && !s.players[1].line[0][0].turned,
+     'HB02-089: 破壊されたとき、正面の一番上のカード（巨ダマ）だけを破壊する。下のレオまるは、巨ダマの状態（ダウンしていない）で残る（総合ルール 9.10）');
+  await close();
+
+  // HB02-095 合術 獄蛛の計: 使ったとき、自分の墓地にあるワザを1枚選び、それを手札に戻す
+  await setup({hand:['HB02-095'], grave:['HB01-076','HD01-001'], line:[['HB01-001']], ena:['HB01-074','HB01-074'], heart:H5},{line:[['HB01-061']], heart:H5});
+  await battle(); await choose('獄蛛の計');
+  pk=await picks(); s=await S();
+  ok(pk.length===1 && pk[0]===s.players[0].grave.find(c=>c.key==='HB01-076').uid,'HB02-095: 使ったとき、墓地のワザ（無知の視）だけを候補に出す');
+  await tap(pk[0]);
+  ok((await S()).players[0].hand.some(c=>c.key==='HB01-076'),'HB02-095: 選んだワザを手札に戻す');
   await close();
 
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));

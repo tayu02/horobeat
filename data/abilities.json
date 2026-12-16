@@ -2618,6 +2618,44 @@
       ]
     }
   ],
+  "HB02-089": [
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "entered"
+      },
+      "effects": [
+        {
+          "part": "select_own",
+          "args": {
+            "what": "ギャングのホロビト",
+            "n": 1,
+            "unit": "体"
+          }
+        },
+        {
+          "part": "damage_to_selected",
+          "args": {
+            "n": 1
+          }
+        }
+      ]
+    },
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "destroyed"
+      },
+      "effects": [
+        {
+          "part": "destroy",
+          "args": {
+            "target": "正面のホロビトの一番上のカード"
+          }
+        }
+      ]
+    }
+  ],
   "HB02-090": [
     {
       "trigger": {
@@ -2679,6 +2717,24 @@
             "target": "このホロビトと自分のハート"
           }
         }
+      ]
+    }
+  ],
+  "HB02-095": [
+    {
+      "trigger": {
+        "subject": "this_waza",
+        "particle": "を",
+        "event": "used"
+      },
+      "effects": [
+        {
+          "part": "select_waza_in_own_grave_any",
+          "args": {
+            "n": 1
+          }
+        },
+        "return_it_to_hand"
       ]
     }
   ],
