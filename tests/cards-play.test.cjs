@@ -1651,6 +1651,23 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(s.players[0].ena.length===7 && (await picks()).length===0,'HB02-099: ダブルオーバービートで出たのでなければ発動しない');
   await close();
 
+  // PR-039 初双重 レオジン: ダブルオーバービートで出たとき、相手のハートに1ダメージ（トドメは刺せない）／ダブルダメージ
+  await setup({hand:['PR-039'], line:[['HB01-001'],['HD01-001']], ena:['HD01-001','HD01-001'], heart:H5},{heart:H5});
+  await tap(await inZone(0,'hand','PR-039'));
+  await click('button[data-dob="0"]');
+  ok((await q()).includes('6 − 「雷獣 レオ」のコスト 2 − 「レオまる」のコスト 2 ＝ 2'),'PR-039: 支払う枚数は 6 −（2＋2）＝ 2');
+  await ans(0); await wait(300); await ans(0); await wait(400);
+  s=await S();
+  ok(s.players[1].heart[4].turned && s.players[1].heart.slice(0,4).every(c=>!c.turned),'PR-039: ダブルオーバービートで出たとき、相手のハート（一番上）に1ダメージ');
+  ok((await badges(0,0)).includes('ダブルダメージ'),'PR-039: ダブルダメージの印');
+  await close();
+  // 相手のハートが0枚でもトドメにはならない
+  await setup({hand:['PR-039'], line:[['HB01-001'],['HD01-001']], ena:['HD01-001','HD01-001'], heart:H5},{heart:0});
+  await tap(await inZone(0,'hand','PR-039'));
+  await click('button[data-dob="0"]'); await ans(0); await wait(300); await ans(0); await wait(400);
+  ok((await S()).winner===undefined,'PR-039: 相手のハートが0枚でも、この効果ではトドメを刺せない');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();

@@ -3286,6 +3286,34 @@
       }
     }
   ],
+  "PR-039": [
+    {
+      "keyword": "double_overbeat"
+    },
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "dob_entered"
+      },
+      "effects": [
+        {
+          "part": "damage_to_opponent_heart",
+          "args": {
+            "n": 1
+          }
+        }
+      ],
+      "note": "note_no_finish"
+    },
+    {
+      "keyword": "double_damage"
+    },
+    {
+      "effects": [
+        "cannot_be_overbeaten_no_comma"
+      ]
+    }
+  ],
   "PR-054": [
     {
       "trigger": {

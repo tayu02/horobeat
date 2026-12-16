@@ -713,6 +713,10 @@
     "return_selected_to_hand": {
       "role": "効果",
       "text": "手札に戻す"
+    },
+    "damage_to_opponent_heart": {
+      "role": "効果",
+      "text": "相手のハートに{n}ダメージを与える"
     }
   }
 }
