@@ -804,10 +804,18 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await tap(await top(0,0)); await fxbtn('出たとき');
   ok((await opts()).some(t=>t.includes('魂のまにまに')),'HB01-087: 見た5枚の中のワザだけを、手札に加える候補に出す');
   await ans(0);
-  await ans(0);   // 残りは見た順のまま一番下へ
+  // 残り4枚は好きな順で一番下へ。上に来るカードから1枚ずつ選ぶ（依頼者の報告 2026-12-17: 見た順・逆順の2通りしか選べなかった）
+  let o87=await opts();
+  ok(o87.length===6 && o87[0].includes('見た順 1') && o87.includes('見た順のまま置く') && o87.includes('盤面を見る') && (await q()).includes('1 / 4 枚目'),'HB01-087: 残り4枚を候補に、上に来るカードから選ばせる（見た順のままも選べる） '+JSON.stringify(o87));
+  s=await S(); const look87=s.players[0].deck.slice(0,4).map(c=>c.uid);   // 見た順（手札に加えた1枚を除く）
+  await ans(2);   // 見た順3枚目を一番上に
+  ok((await q()).includes('2 / 4 枚目') && (await q()).includes('ここまで（上から）') && (await opts()).includes('はじめから選び直す'),'HB01-087: 2枚目を聞く。ここまでの順と「はじめから選び直す」を出す');
+  await ans(0);   // 次に見た順1枚目
+  await ans(1);   // 次に見た順4枚目（残りは見た順2枚目 → 一番下）
   s=await S();
   ok(s.players[0].hand.length===1 && s.players[0].hand[0].key==='HB01-085','HB01-087: 選んだワザが手札に加わる');
-  ok(s.players[0].deck.length===11 && s.players[0].deck[0].key!=='HB01-074','HB01-087: 残り4枚は山札の一番下へ（上から6枚目が一番上になる）');
+  const bot87=s.players[0].deck.slice(-4).map(c=>c.uid);
+  ok(s.players[0].deck.length===11 && JSON.stringify(bot87)===JSON.stringify([look87[2],look87[0],look87[3],look87[1]]),'HB01-087: 選んだ順に、山札の一番下へ置く（最後に残った1枚が一番下） '+JSON.stringify({look87,bot87}));
   await close();
   // 青のエナが足りなければ、エナ詠みの効果は発動しない
   await setup({line:[['HB01-087']], ena:[B()], deck:['HB01-085']});

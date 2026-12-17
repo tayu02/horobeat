@@ -1883,7 +1883,7 @@ var PART_FX = {
           if (i >= cands.length){ fxLog("手札には加えなかった"); return next(); }
           take(cands[i]); },
         function(){ fxLog("手札には加えなかった"); next(); }); } },
-  rest_to_bottom_any_order: { how:"選択", why:"残りを山札の一番下へ。並べる順はプレイヤーが決められるので、2枚以上あるときだけ聞く",
+  rest_to_bottom_any_order: { how:"選択", why:"残りを山札の一番下へ。並べる順はプレイヤーが決められるので、2枚以上あるときだけ、上に来るカードから1枚ずつ選ばせる（「見た順のまま」も選べる。依頼者の報告 2026-12-17「好きな順番なのに二通りの決まった形にしか戻せない」）",
     run:function(x, a, next){
       var rest = (x.look || []).slice();
       if (!rest.length){ fxLog("山札の一番下に置く残りがない"); return next(); }
@@ -1892,9 +1892,22 @@ var PART_FX = {
         fxLog("残り " + list.length + " 枚を山札の一番下に置いた"); x.look = []; render(); next();
       };
       if (rest.length === 1 || isAI(x.pi)) return put(rest);
-      fxChoose("残り " + rest.length + " 枚を山札の一番下に置きます。並べる順を選んでください。",
-        ["見た順のまま置く", "逆順で置く"], function(i){ put(i === 0 ? rest : rest.slice().reverse()); },
-        function(){ put(rest); }); } },
+      // 上に来るカードから順に1枚ずつ選ぶ。最後の1枚は聞かずに一番下にする。見た順の番号を添えて、同じ名前のカードも見分けられるようにする
+      var label = function(c){ return nm(c) + "（見た順 " + (rest.indexOf(c) + 1) + "）"; };
+      (function step(chosen){
+        var left = rest.filter(function(c){ return chosen.indexOf(c) < 0; });
+        if (left.length === 1) return put(chosen.concat(left));
+        var head = '<div class="fxcards">' + left.map(function(c){ return picHTML(c, esc(label(c)), "", true); }).join("") + '</div>';
+        var extra = chosen.length ? ["はじめから選び直す"] : ["見た順のまま置く"];
+        fxChoose("残り " + rest.length + " 枚を山札の一番下に置きます。" +
+          (chosen.length ? "ここまで（上から）：" + chosen.map(label).join(" → ") + "。" : "") +
+          "上に来るカードから順に選んでください（" + (chosen.length + 1) + " / " + rest.length + " 枚目。最後の1枚が一番下になります）",
+          left.map(label).concat(extra), function(i){
+            if (i < left.length) return step(chosen.concat([left[i]]));
+            if (chosen.length) return step([]);
+            put(rest); },
+          function(){ put(rest); }, SIDE_NAME[x.pi] + "の効果：" + nm(x.card), head);
+      })([]); } },
   deck_top_to_ena_unused:  { how:"自動", why:"自分の山札の一番上のカードをエナゾーンに未使用（縦向き）で置く（誰の山札かは印字されていないので自分の。総合ルール 8.2.1、公式サイトのよくある質問 33）",
     run:function(x, a, next){
       var c = state.players[x.pi].deck[0];
