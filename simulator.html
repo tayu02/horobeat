@@ -1418,9 +1418,9 @@ var PART_FX = {
       if (!c){ fxLog("山札が0枚なので、見るカードがない"); x.sel = null; return next(); }
       x.sel = [c];
       fxLog(SIDE_NAME[x.pi] + "は山札の一番上を見た（相手には見せない）");
-      // オンライン対戦・AI は中身を見せずに進める（手札と同じ扱い）
-      if (isRemote(x.pi) || isAI(x.pi)) return next();
-      openCardSheet(c.uid, x.pi, true, next); } },
+      // 見たカードは、続きの質問（一番下に置くか など）の上に、持ち主にだけ画像で見せる。
+      // カードのメニューは開かない（移動や、そのカードの効果のボタンを押せてしまうため。依頼者の確認 2026-12-17「デッキの上からオープン系、戻す系も大丈夫？」）
+      next(); } },
   may_put_to_bottom:       { how:"選択", why:"見たカードを山札の一番下へ置くかを選ぶ。置かなければ一番上のまま",
     run:function(x, a, next){
       var c = x.sel && x.sel[0];
@@ -1429,9 +1429,9 @@ var PART_FX = {
       var toBottom = function(){ moveCard(c.uid, c.owner, "deck", undefined, true);
         fxLog("見たカードを山札の一番下に置いた"); render(); next(); };
       if (isAI(x.pi)) return aiLater(function(){ aiSay(x.pi, "山札の一番上はそのままにする"); keep(); });
-      if (isRemote(x.pi)) return olAsk("yesno", { q:"見たカードを山札の一番下に置きますか？" }, function(r){ if (r.yes) toBottom(); else keep(); });
+      if (isRemote(x.pi)) return olAsk("yesno", { q:"見たカードを山札の一番下に置きますか？", show:c.uid }, function(r){ if (r.yes) toBottom(); else keep(); });
       fxChoose("見たカードを山札の一番下に置きますか？", ["一番下に置く", "一番上のままにする"],
-        function(i){ if (i === 0) toBottom(); else keep(); }, keep); } },
+        function(i){ if (i === 0) toBottom(); else keep(); }, keep, null, seenHeadHTML(x.card, [c])); } },
   may_select_under_to_grave: { how:"選択", why:"このホロビトの束の、一番上より下にあるカードから N 枚選んで墓地に置くか聞く（置かなくてもよい）。下にあるカードが N 枚より少ないときは、「N枚まで」ではないので選べず、置かない（「そうしない」になる。依頼者の判断 2026-12-13 → rules_guess.md B-8）",
     run:function(x, a, next){
       var l = locOf(x.card); x.didSo = false;
@@ -1878,11 +1878,12 @@ var PART_FX = {
         fxLog(nm(c) + " を見せて手札に加えた"); render(); next();
       };
       if (isAI(x.pi)) return aiLater(function(){ aiSay(x.pi, "見た中のワザを手札に加える"); take(cands[0]); });
-      fxChoose("手札に加えるワザを" + a.n + "枚選んでください（加えなくてもよい）",
+      var seen = look.map(function(c){ var d = cardDef(c); return { c:c, hit:!!(d && d.type === "ワザ") }; });
+      fxChoose("見た " + look.length + " 枚のうち、手札に加えるワザを" + a.n + "枚選んでください（加えなくてもよい。光っているのがワザ）",
         cands.map(nm).concat(["加えない"]), function(i){
           if (i >= cands.length){ fxLog("手札には加えなかった"); return next(); }
           take(cands[i]); },
-        function(){ fxLog("手札には加えなかった"); next(); }); } },
+        function(){ fxLog("手札には加えなかった"); next(); }, null, seenHeadHTML(x.card, seen)); } },
   rest_to_bottom_any_order: { how:"選択", why:"残りを山札の一番下へ。並べる順はプレイヤーが決められるので、2枚以上あるときだけ、上に来るカードから1枚ずつ選ばせる（「見た順のまま」も選べる。依頼者の報告 2026-12-17「好きな順番なのに二通りの決まった形にしか戻せない」）",
     run:function(x, a, next){
       var rest = (x.look || []).slice();
@@ -3983,6 +3984,15 @@ function focusHeadHTML(){
   ts.slice(0, 2).forEach(function(c){ h += picHTML(c, '<b>対象</b>' + esc(nm(c)), "tgt", false); });
   return h ? '<div class="fxcards">' + h + '</div>' : "";
 }
+// 山札から見たカード（持ち主にだけ見せる）を、効果のカードと並べて出す。list: カード、または { c, hit }（hit は光らせる候補）
+function seenHeadHTML(src, list){
+  var h = src ? picHTML(src, '<b>' + (src.owner === 0 || src.owner === 1 ? SIDE_NAME[src.owner] + "の" : "") + '効果</b>' + esc(nm(src)), "src") + '<div class="fxvs">→</div>' : "";
+  list.forEach(function(it, i){
+    var c = it.c || it, hit = it.c ? it.hit : true;
+    h += picHTML(c, '<b>見たカード' + (list.length > 1 ? " " + (i + 1) : "") + '</b>' + esc(nm(c)), hit ? "tgt" : "", true);
+  });
+  return '<div class="fxcards">' + h + '</div>';
+}
 function powerHint(c){
   var d = c && cardDef(c); if (!d) return "";
   var s = "印字のパワー " + (typeof d.power === "number" ? d.power : "?");
@@ -5866,6 +5876,13 @@ function olOnReq(doc){
 // 相手の端末で選ぶ。ui: 自分で選ぶ画面。AI に任せている側（試験）なら AI の考え方で選ぶ
 function olMyCardKeys(uids){ var k = {}; uids.forEach(function(u){ if (ol.priv[u] !== undefined) k[u] = ol.priv[u]; }); return k; }
 var OL_ANSWER = {
+  // 相手の端末で処理している効果で、自分が「はい／いいえ」を答える（見たカードを一番下に置くか など）。show: 自分にだけ見せるカード
+  yesno: function(req, d){
+    if (isAI(0)) return olAnswer(req, { yes:false });
+    var f = d.show && findCard(d.show), c = f && f.card;
+    var head = c ? '<div class="fxcards">' + picHTML(c, '<b>見たカード</b>' + esc(nm(c)), "tgt", true) + '</div>' : undefined;
+    fxChoose(d.q || "はい／いいえ", ["はい", "いいえ"], function(i){ olAnswer(req, { yes:i === 0 }); }, function(){ olAnswer(req, { yes:false }); }, null, head);
+  },
   // 準備④: 引き直すか
   mull: function(req){
     if (isAI(0)){ var P = state.players[0];

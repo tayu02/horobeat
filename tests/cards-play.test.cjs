@@ -284,6 +284,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await close();
   await ans(1);
   ok((await S()).players[0].deck[0].uid===topUid,'HB01-037: 置かなければ一番上のまま');
+  // 見たカードは質問の上に画像で出す。カードのメニュー（移動・効果のボタン）は開かない（依頼者の確認 2026-12-17）
+  await setup({hand:['HB01-037'], deck:['HD01-001']});
+  await moveTo(await inZone(0,'hand','HB01-037'),'line',0);
+  let sh37=await sheet();
+  ok(sh37.includes('見たカード') && sh37.includes('レオまる') && sh37.includes('一番下に置きますか') && !sh37.includes('移動先') && !sh37.includes('の効果を処理する'),'HB01-037: 見たカード（レオまる）を質問の上に出し、カードのメニューは開かない');
+  await ans(1);
 
   // HB01-045 出たとき、自分のホロビトを1体選ぶ。手札からコスト5以下のホロビトを1体選び、その一番下に置いてもよい
   await setup({hand:['HB01-045','HD02-003'], line:[[],['HD01-001']]});
@@ -438,6 +444,17 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   pk=await picks(); await tap(pk[0]);
   pw=await p.evaluate(()=>{ const r=__olSent.map(m=>m.d); ol.net=__olNet0; ol.gid=null; ol.handled=0; return { r:r, who:document.getElementById('pickwho').className, src:fxFocus.src }; });
   ok(pw.r.length===1 && pw.r[0].seq===7 && pw.r[0].data.uid===pk[0] && pw.who==='' && !pw.src,'オンライン対戦: 選んだカードを答え、効果の案内の行は消える '+JSON.stringify(pw));
+  // オンライン対戦: 相手の端末の効果で「はい／いいえ」を聞かれる（以前は答える側の処理がなく、聞かれずに「いいえ」になっていた）。見たカードは自分にだけ画像で出す
+  await setup({deck:['HD01-001']},{line:[['HB01-037']]});
+  pw=await p.evaluate(()=>{
+    window.__olSent=[]; window.__olNet0=ol.net; ol.net={ set:function(path,d){ __olSent.push({path:path,d:d}); } }; ol.gid='T'; ol.handled=0;
+    olOnReq({ seq:8, v:ol.ver, kind:'yesno', data:{ q:'見たカードを山札の一番下に置きますか？', show:state.players[0].deck[0].uid, src:state.players[1].line[0][0].uid } });
+    return { sheet:document.getElementById('sheet').textContent };
+  });
+  ok(pw.sheet.includes('見たカード') && pw.sheet.includes('レオまる') && pw.sheet.includes('一番下に置きますか'),'オンライン対戦: 相手の効果の「はい／いいえ」が自分の画面に出て、見たカードを画像で見せる '+JSON.stringify(pw.sheet.slice(0,120)));
+  await ans(0);
+  pw=await p.evaluate(()=>{ const r=__olSent.map(m=>m.d); ol.net=__olNet0; ol.gid=null; ol.handled=0; return r; });
+  ok(pw.length===1 && pw[0].seq===8 && pw[0].data.yes===true,'オンライン対戦: 「はい」と答える '+JSON.stringify(pw));
   await setup({line:[['HB01-063']], ena:['HD02-001','HD02-001']},{hand:['HD02-003']});
   await tap(await top(0,0)); await fxbtn('バトルに勝ったとき');
   ok((await picks()).length===0 && (await log()).includes('満たしていない'),'HB01-063: 緑のエナ2枚 → 発動しない');
@@ -803,6 +820,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await setup({line:[['HB01-087']], ena:[B(),B(),B()], deck:['HB01-085','HB01-074']});
   await tap(await top(0,0)); await fxbtn('出たとき');
   ok((await opts()).some(t=>t.includes('魂のまにまに')),'HB01-087: 見た5枚の中のワザだけを、手札に加える候補に出す');
+  ok(await p.evaluate(()=>document.querySelectorAll('#sheet .fxcard').length===6 && document.querySelectorAll('#sheet .fxcard.tgt').length===1 && document.getElementById('sheet').textContent.includes('見たカード 5')),'HB01-087: 見た5枚を質問の上に並べ、ワザ（魂のまにまに）を光らせる');
   await ans(0);
   // 残り4枚は好きな順で一番下へ。上に来るカードから1枚ずつ選ぶ（依頼者の報告 2026-12-17: 見た順・逆順の2通りしか選べなかった）
   let o87=await opts();
