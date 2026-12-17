@@ -3947,6 +3947,11 @@ function logSpace(){
 }
 // ---- 効果を出しているカードと、その対象（盤面の印と、質問の上の画像に使う）----
 var fxFocus = { src:null, tgt:[] };
+// 効果の質問を閉じて盤面を見ている間の、その質問（依頼者の指示 2026-12-17: 効果の処理中は「中断する」をやめ、「盤面を見る」にする）。
+// 画面上部の帯の「質問に戻る」で、同じ質問を開き直す
+var fxPeek = null;
+function fxPeekStart(){ if (!fxAsk) return; fxPeek = fxAsk; fxAsk = null; closeSheet(); render(); }
+function fxPeekBack(){ var a = fxPeek; fxPeek = null; if (!a) return render(); fxAsk = a; render(); openSheet(a.html); }
 function focusReset(){ fxFocus = { src:null, tgt:[] }; }
 function focusTgt(uid){ if (uid && fxFocus.tgt.indexOf(uid) < 0) fxFocus.tgt.push(uid); }
 // カード1枚の画像。画像がない・読み込めないときは文字で出す。reveal: 裏向きでも表として見せる（トリガーチェック）
@@ -4019,13 +4024,13 @@ function battleHeadHTML(result){
 }
 // 選ぶ案内の上の行: 「相手の効果」○○（相手 第1ライン）・選ぶのは自分
 function pickWhoHTML(){
-  if (!picking) return "";
-  var s = cardByUid(picking.src), h = "";
+  if (!picking && !fxPeek) return "";
+  var s = cardByUid(picking ? picking.src : fxFocus.src), h = "";
   if (s){
     var w = whereCard(s), o = s.owner === 0 || s.owner === 1 ? s.owner : null;
     h += (o !== null ? '<span class="pkside s' + o + '">' + SIDE_NAME[o] + 'の効果</span>' : "") + esc(nm(s)) + (w ? "（" + esc(w) + "）" : "");
   }
-  if (picking.by === 0 || picking.by === 1)
+  if (picking && (picking.by === 0 || picking.by === 1))
     h += (h ? "<br>" : "") + '選ぶのは<span class="pkby">' + SIDE_NAME[picking.by] + '</span>' + (picking.must ? "（必ず選ぶ）" : "");
   return h;
 }
@@ -4041,7 +4046,10 @@ function startPick(uids, prompt, onPick, onCancel, declineLabel, opt){
   opt = opt || {};
   if (!uids.length){ fxLog("選べる候補がない"); return onCancel(); }
   picking = { set:{}, prompt:prompt, pick:onPick, cancel:onCancel, label:declineLabel || "やめる",
-              src: opt.src !== undefined ? opt.src : fxFocus.src, by: opt.by, must: !!opt.must && !declineLabel };
+              src: opt.src !== undefined ? opt.src : fxFocus.src, by: opt.by };
+  // 必ず選ぶ（「やめる」を出さない）: 相手のカードの効果で強制されるとき（opt.must）と、効果の処理中の任意でない選択。
+  // やり直したいときは「戻す」（依頼者の指示 2026-12-17）
+  picking.must = !declineLabel && (!!opt.must || !!picking.src);
   uids.forEach(function(u){ picking.set[u] = true; });
   closeSheet(); render();
   var el = document.querySelector("#side-0 .card.pickable, #side-1 .card.pickable");
@@ -4050,11 +4058,15 @@ function startPick(uids, prompt, onPick, onCancel, declineLabel, opt){
 // head: 質問の上に出すカードの画像（HTML）。省くと、効果の処理中ならそのカードと対象、バトル中なら両者のカードを出す
 // kind: "result" … バトルの結果だけを見せる画面（「続ける」だけ）
 function fxChoose(question, labels, cb, cancel, title, head, kind){
-  fxAsk = { cb:cb, cancel:cancel };
+  // 効果の処理中は「中断する」の代わりに「盤面を見る」（質問を閉じて盤面を見て、上部の「質問に戻る」で戻る）。
+  // それ以外（バトルの進行など）の「中断する」は、これまでどおり（バトルは上部の「バトルを続ける」で再開できる）
+  var peek = !!fxFocus.src;
+  fxAsk = { cb:cb, cancel:cancel, peek:peek };
   if (head === undefined || head === null) head = autoHead();
   var h = '<h3>' + esc(title || "効果の処理") + '</h3>' + head + '<div class="fxq">' + esc(question) + '</div><div class="sgrid c1"' + (kind ? ' data-kind="' + kind + '"' : "") + '>';
   labels.forEach(function(l, i){ h += '<button data-fxa="' + i + '">' + esc(l) + '</button>'; });
-  h += '<button data-fxa="-1">中断する</button></div>';
+  h += (peek ? '<button data-fxa="peek">盤面を見る</button>' : '<button data-fxa="-1">中断する</button>') + '</div>';
+  fxAsk.html = h;
   render(); openSheet(h);
 }
 function fxSectionHTML(c){
@@ -4745,7 +4757,7 @@ function flowHTML(){
   if (state.phase === 2){
     if (state.battle)
       return '<span>第' + (state.battle.line + 1) + 'ラインのバトル中</span>' +
-        (aiBusy ? '<span>AIが考えています…</span>' : fxAsk || picking ? "" : '<button class="mini primary" data-flow="resume">バトルを続ける</button>');
+        (aiBusy ? '<span>AIが考えています…</span>' : fxAsk || picking || fxPeek ? "" : '<button class="mini primary" data-flow="resume">バトルを続ける</button>');
     return '<span>バトルフェイズ終了。' + (state.nextFirst !== undefined ? "次のラウンドの先手は" + SIDE_NAME[state.nextFirst] + "。" : "") + '「フェイズ送り」でエンドフェイズへ</span>';
   }
   return '<span>エンドフェイズ（スライド・エナドロー・エナリフレッシュを済ませた）。「フェイズ送り」で次のラウンドへ</span>';
@@ -4770,9 +4782,9 @@ function render(){
   FXB = fxBadges();
   document.getElementById("btnFx").textContent = fxOn() ? "効果: 自動" : "効果: 手動";
   document.getElementById("btnFx").className = "mini" + (fxOn() ? " on" : "");
-  document.getElementById("pickbar").className = picking ? "on" : "";
-  document.getElementById("pickmsg").textContent = picking ? picking.prompt : "";
-  document.getElementById("pickCancel").textContent = picking ? picking.label : "やめる";
+  document.getElementById("pickbar").className = picking || fxPeek ? "on" : "";
+  document.getElementById("pickmsg").textContent = picking ? picking.prompt : fxPeek ? "効果の処理の途中です。盤面を確かめたら「質問に戻る」を押してください" : "";
+  document.getElementById("pickCancel").textContent = picking ? picking.label : fxPeek ? "質問に戻る" : "やめる";
   document.getElementById("pickCancel").style.display = picking && picking.must ? "none" : "";
   var pw = pickWhoHTML(), pwe = document.getElementById("pickwho");
   pwe.innerHTML = pw; pwe.className = pw ? "on" : "";
@@ -4782,7 +4794,7 @@ function render(){
   document.getElementById("phaseLbl").textContent = state.phase < 0 ? "準備" : PHASES[state.phase];
   document.getElementById("btnUndo").disabled = !undoStack.length || !!replay || ol.on;
   // AI の召喚フェイズの間は押せない（止めているときは押せる）
-  document.getElementById("btnPhase").disabled = !!replay || state.phase < 0 || state.winner !== undefined || (isAI(activeOf()) && !aiPaused) || olLocked();
+  document.getElementById("btnPhase").disabled = !!replay || state.phase < 0 || state.winner !== undefined || (isAI(activeOf()) && !aiPaused) || olLocked() || !!fxPeek;   // 効果の質問を閉じて盤面を見ている間は、先に進めない
   var rb = document.getElementById("replaybar");
   rb.innerHTML = replay ? replayBarHTML() : ""; rb.className = replay ? "on" : "";
   document.getElementById("btnAi").textContent = ol.on ? "相手: オンライン" : isAI(AI_SIDE) ? "相手: AI " + AI_LEVELS[aiLevel(AI_SIDE)] : "相手: 人";
@@ -6214,6 +6226,7 @@ function closeSheet(){
 }
 document.getElementById("sheetbg").addEventListener("click", function(){
   if (guarded()) return;
+  if (fxAsk && fxAsk.peek) return fxPeekStart();   // 効果の質問の外側を押したら、中断ではなく盤面を見る
   closeSheet();
   if (fxAsk){ var a = fxAsk; fxAsk = null; a.cancel(); }
 });
@@ -6386,7 +6399,7 @@ sheetEl.addEventListener("click", function(e){
   if (guarded()) return;
   // カードの画像をタップしても閉じる（依頼者の指示 2026-11-23「スマホだと下までスクロールしないとこの画面が消せないので、
   // カード画面をタップしたら閉じられるようにもして欲しい」）。「閉じる」と同じ
-  if (e.target.closest(".cimgwrap")){ closeSheet(); if (fxAsk){ var a9 = fxAsk; fxAsk = null; a9.cancel(); } return; }
+  if (e.target.closest(".cimgwrap")){ if (fxAsk && fxAsk.peek) return fxPeekStart(); closeSheet(); if (fxAsk){ var a9 = fxAsk; fxAsk = null; a9.cancel(); } return; }
   var t = e.target.closest("button"); if (!t) return;
   var ds = t.dataset;
   if (ds.close){ closeSheet(); if (fxAsk){ var a0 = fxAsk; fxAsk = null; a0.cancel(); } return; }
@@ -6405,6 +6418,7 @@ sheetEl.addEventListener("click", function(e){
     if (ds.ol === "leave") return askConfirm("オンライン対戦をやめますか？（1人で遊んでいた盤面に戻ります。相手の画面はそのまま止まります）", "やめる", olLeave);
     return;
   }
+  if (ds.fxa === "peek") return fxPeekStart();
   if (ds.fxa !== undefined && ds.fxa !== ""){
     var a1 = fxAsk; fxAsk = null; closeSheet();
     if (a1){ if (+ds.fxa < 0) a1.cancel(); else a1.cb(+ds.fxa); }
@@ -6518,8 +6532,8 @@ document.addEventListener("click", function(e){
   if (t.dataset.flow === "resume"){ if (fxAsk || picking || aiBusy) return; fxClear(); battleRun(); return; }
   if (t.dataset.flow === "ai"){ aiPaused = false; render(); return; }
 });
-document.getElementById("btnUndo").addEventListener("click", function(){ picking = null; focusReset(); fxClear(); undo(); });
-document.getElementById("btnUndo2").addEventListener("click", function(){ picking = null; focusReset(); fxClear(); undo(); });
+document.getElementById("btnUndo").addEventListener("click", function(){ fxPeek = null; fxAsk = null; picking = null; focusReset(); fxClear(); undo(); });
+document.getElementById("btnUndo2").addEventListener("click", function(){ fxPeek = null; fxAsk = null; picking = null; focusReset(); fxClear(); undo(); });
 // 画面の切り替え（カード／デッキ／試遊）と、絞り込み
 document.querySelector(".navrow").addEventListener("click", function(e){
   var b = e.target.closest("button[data-view]"); if (!b) return;
@@ -6580,7 +6594,7 @@ document.addEventListener("click", function(e){
 });
 document.addEventListener("change", function(e){ if (e.target && e.target.id === "kaifuPool") kaifuSel = e.target.value; });
 document.getElementById("btnFx").addEventListener("click", function(){ snap(); state.fxAuto = !fxOn(); picking = null; fxClear(); render(); });
-document.getElementById("pickCancel").addEventListener("click", function(){ var p = picking; picking = null; render(); if (p) p.cancel(); });
+document.getElementById("pickCancel").addEventListener("click", function(){ if (!picking && fxPeek) return fxPeekBack(); var p = picking; picking = null; render(); if (p) p.cancel(); });
 // ログは、「戻す」以外のどこをタップしても閉じる（依頼者の指示 2026-11-23「ログもどこをタップしても消えるようにして欲しい」）
 document.getElementById("fxlog").addEventListener("click", function(e){
   var b = e.target.closest("button[data-fxlog]");

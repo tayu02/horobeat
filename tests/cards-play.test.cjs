@@ -1599,6 +1599,24 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   s=await S();
   ok(s.players[0].line[0].length===3 && s.players[0].line[0][2].turned,'HB02-060: 置かなければ、このホロビトに1ダメージ（ダウン）');
   await close();
+  // 効果の処理中の質問: 「中断する」の代わりに「盤面を見る」。閉じて盤面を見たあと、上部の「質問に戻る」で同じ質問に戻る（依頼者の指示 2026-12-17）
+  await setup({line:[['HD01-001','HD02-001','HB02-060']]});
+  await tap(await top(0,0)); await fxbtn('バトルが終わったとき');
+  let ob=await opts();
+  ok(ob.includes('盤面を見る') && !ob.includes('中断する'),'効果の質問には「中断する」がなく、「盤面を見る」がある '+JSON.stringify(ob));
+  await choose('盤面を見る');
+  let pv=await p.evaluate(()=>({sheet:sheetWrap.classList.contains('on'), bar:document.getElementById('pickbar').className, btn:document.getElementById('pickCancel').textContent, who:document.getElementById('pickwho').textContent, phase:document.getElementById('btnPhase').disabled, grave:state.players[0].grave.length}));
+  ok(!pv.sheet && pv.bar==='on' && pv.btn==='質問に戻る' && pv.who.includes('自分の効果') && pv.who.includes('オプティマンチュ') && pv.phase && pv.grave===0,
+     '「盤面を見る」: 質問を閉じ、上部に「自分の効果」と「質問に戻る」を出す。効果は止めたまま（何も起きない・フェイズ送りは押せない） '+JSON.stringify(pv));
+  await p.click('#pickCancel'); await wait(460);
+  ok((await q()).includes('墓地に置きますか') && (await p.evaluate(()=>document.getElementById('pickbar').className))==='','「質問に戻る」で同じ質問を開き直す');
+  await p.mouse.click(5,5); await wait(300);
+  ok(!(await p.evaluate(()=>sheetWrap.classList.contains('on'))) && (await p.textContent('#pickCancel'))==='質問に戻る' && !(await log()).includes('処理を中断した'),'質問の外側を押しても中断せず、盤面を見る状態になる');
+  await p.click('#pickCancel'); await wait(460);
+  await ans(1);
+  s=await S();
+  ok(s.players[0].line[0][2].turned && !(await p.evaluate(()=>!!fxPeek)),'戻ったあとに答えると、いつもどおり続きを処理する（置かない → 1ダメージ）');
+  await close();
   await setup({line:[['HD01-001','HD02-003','HD02-001','HB02-060']]});
   await tap(await top(0,0)); await fxbtn('バトルが終わったとき');
   const o60=await opts();
