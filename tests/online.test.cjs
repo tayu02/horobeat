@@ -163,7 +163,11 @@ async function run(label, viewport, touch){
 
   // ---- 先手を選んで始める → 相手の引き直しは相手の画面に出る ----
   await tapSheet(A, 'button[data-ol="start"][data-first="0"]');
-  ok(await until(async () => (await sheet(B)).includes('引き直しますか')), '始めると、相手（入った側）の画面に「④引き直しますか？」が出る');
+  const mullB = () => ev(B, () => { const m = document.querySelector('#mullpanel .mullbox'); return m ? { pi:m.dataset.mullpi, n:m.querySelectorAll('.mullc img').length, txt:m.textContent, ans:m.querySelectorAll('button[data-mullans]').length } : null; });
+  ok(await until(async () => { const m = await mullB(); return m && m.pi === '0' && m.n === 6 && m.txt.includes('あなたの最初の手札') && m.txt.includes('引き直しますか') && m.ans === 2; }),
+     '始めると、相手（入った側）の画面に、自分の最初の手札6枚（画像）と「④引き直しますか？」が出る');
+  ok(await ev(A, () => [...document.querySelectorAll('#mullpanel .mullbox')].map(b => b.dataset.mullpi).join() === '0' && document.querySelectorAll('#mullpanel .mullc img').length === 6),
+     '作った側の画面には、自分の手札の欄だけ出る（相手の手札の欄は出ない）');
   ok((await flow(A)).includes('相手が選んでいます'), '作った側は「相手が選んでいます…」');
   ok(await ev(B, () => state.players[0].hand.length === 6 && state.players[0].hand.every(c => c.key) && state.players[1].hand.length === 6 && state.players[1].hand.every(c => !c.key)),
      '入った側の画面: 自分の手札6枚は中身がある。相手の手札6枚は中身がない');
@@ -171,9 +175,10 @@ async function run(label, viewport, touch){
   ok(await ev(A, () => document.querySelectorAll('#side-1 .z-hand .card.hid').length === 6 && !document.querySelector('#side-1 .z-hand .card:not(.hid)')), '相手の手札は伏せて描く（6枚）');
   // 読み込み直しても、質問がまた出る
   await H.reloadSaved(B);
-  ok(await until(async () => (await sheet(B)).includes('引き直しますか')), '入った側が読み込み直しても、部屋に戻り、引き直しの質問がまた出る');
+  ok(await until(async () => { const m = await mullB(); return m && m.ans === 2; }), '入った側が読み込み直しても、部屋に戻り、引き直しの質問（手札の欄）がまた出る');
   ok(await ev(B, () => ol.on && !ol.host && state.players[0].hand.every(c => c.key)), '読み込み直したあとも、自分の手札の中身が分かる（自分の端末の控えから）');
-  await tapSheet(B, 'button[data-fxa="1"]');   // このまま
+  await B.click('#mullpanel button[data-mullans="0"]');   // このまま始める
+  ok(await until(async () => !(await mullB())), '入った側: 答えると手札の欄は消える');
   ok(await until(() => ev(A, () => state.players[1].mull === 'keep' && !ol.wait)), '相手の答え（このまま）が作った側に届く');
   ok(await until(async () => (await flow(B)).includes('相手の番です') || (await flow(B)).includes('自分：このまま')), '入った側は、自分の答えのあとは相手の番の表示');
   await A.click('#flow button[data-prep="mull"][data-pi="0"][data-redraw="1"]');

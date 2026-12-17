@@ -27,20 +27,40 @@ async function run(label, viewport, touch){
   ok(s.first===1 && s.players.every(P=>P.hand.length===6 && P.deck.length===44 && !P.heart.length && !P.ena.length),'相手を先手にして配る: 両者6枚（ハート・エナはまだ）');
   ok((await p.$$('#flow button[data-prep="mull"]')).length===4,'両者に「引き直す」「このまま」が出る');
   ok(await p.evaluate(()=>document.querySelector('#side-1 .sidehead .badge').textContent)==='先手','相手の側に「先手」と出る');
+  // 準備④の欄: 最初の手札を大きく並べ、カードを押すと効果を確かめられる（依頼者の指示 2026-12-17）
+  let mp=await p.evaluate(()=>({ boxes:[...document.querySelectorAll('#mullpanel .mullbox')].map(b=>b.dataset.mullpi),
+    imgs:document.querySelectorAll('#mullpanel .mullbox[data-mullpi="0"] .mullc').length,
+    head:document.querySelector('#mullpanel .mullh').textContent,
+    w:document.querySelector('#mullpanel .mullc').getBoundingClientRect().width,
+    btns:[...document.querySelectorAll('#mullpanel .mullbox[data-mullpi="0"] button[data-prep="mull"]')].map(b=>b.textContent) }));
+  ok(mp.boxes.join()==='0,1' && mp.imgs===6 && mp.head.includes('自分の最初の手札（6枚）') && mp.btns.join()==='引き直す,このまま始める','準備④: 盤面の上に、両者の最初の手札6枚と「引き直す」「このまま始める」が出る '+JSON.stringify(mp));
+  ok(mp.w>=(viewport.width<500?90:120),'準備④: 手札のカードは大きく出る（幅 '+Math.round(mp.w)+'px）');
+  // この試験の山札は空席の札（未確定カード）なので、見る1枚だけ実在のカードにする
+  const u0=await p.evaluate(()=>{ const c=state.players[0].hand[0]; c.key='HD01-001'; render(); return c.uid; });
+  await p.click('#mullpanel .mullbox[data-mullpi="0"] button[data-mullview="'+u0+'"]'); await wait(50);
+  mp=await p.evaluate(()=>({ open:document.getElementById('sheet').classList.contains('open') || !!document.querySelector('#sheet .cdetail'), txt:document.getElementById('sheet').textContent }));
+  mp.img=await p.evaluate(()=>!!document.querySelector('#sheet .cimgwrap img'));
+  ok(mp.open && mp.img && mp.txt.includes('レオまる') && mp.txt.includes('コスト') && mp.txt.includes('手札の確認に戻る'),'準備④: 手札のカードを押すと、カードの中身（効果）が見られる '+JSON.stringify(mp.txt.slice(0,80)));
+  ok((await S()).players[0].mull===undefined && (await S()).players[0].hand[0].uid===u0,'準備④: 見るだけで、手札も引き直しも変わらない');
+  await wait(450); await p.click('#sheet button[data-close]'); await wait(80);
+  ok(!(await p.$('#sheet .cdetail')) && !!(await p.$('#mullpanel .mullbox[data-mullpi="0"]')),'準備④: 「手札の確認に戻る」で閉じると、手札の欄に戻る');
   const h0=s.players[0].hand.map(c=>c.uid).join();
   await p.click('#flow button[data-prep="mull"][data-pi="0"][data-redraw="1"]');
   s=await S();
   ok(s.players[0].hand.length===6 && s.players[0].redrawn===true && s.players[0].mull==='redraw','自分は引き直す → 手札は6枚');
   ok(!(await p.$('#flow button[data-prep="mull"][data-pi="0"]')) && (await flow()).includes('引き直した'),'決めた側のボタンは消え、「引き直した」と出る');
+  mp=await p.evaluate(()=>[...document.querySelectorAll('#mullpanel .mullbox')].map(b=>b.dataset.mullpi).join());
+  ok(mp==='1','準備④: 決めた側の手札の欄は消え、まだ決めていない側だけ残る '+mp);
   ok(s.phase===-1,'片方だけ決めても、まだ準備のまま');
   await p.evaluate(()=>{ runAction('redraw',0); render(); });
   ok((await log()).includes('一度だけ'),'二度目は引き直せず、理由が出る');
   await p.click('#btnUndo'); await wait(50);
   ok(!(await S()).players[0].mull && !!(await p.$('#flow button[data-prep="mull"][data-pi="0"]')),'「戻す」で取り消すと、また選べる');
   await p.click('#flow button[data-prep="mull"][data-pi="0"][data-redraw="0"]');
-  await p.click('#flow button[data-prep="mull"][data-pi="1"][data-redraw="0"]');
+  await p.click('#mullpanel .mullbox[data-mullpi="1"] button[data-redraw="0"]');   // 手札の欄の「このまま始める」でも決められる
   s=await S();
   ok(s.phase===0 && s.round===1 && await phase()==='召喚フェイズ（先手）','両者が決めたら、自動で召喚フェイズ（先手）に進む');
+  ok(s.players[1].mull===undefined && !(await p.$('#mullpanel .mullbox')),'準備④: 手札の欄の「このまま始める」で決まり、準備が終わると欄は消える');
   ok(s.players.every(P=>P.heart.length===5 && P.heart.every(c=>!c.up) && P.ena.length===1 && P.ena.every(c=>c.up && !c.turned)),'⑤ハート5枚（裏向き）⑥エナ1枚（表向き・縦向き）を自動で置く');
   ok(s.players.every(P=>P.hand.length===6) && (await log()).includes('ドローなし'),'最初のラウンドはドローしない');
   ok((await flow()).includes('相手の番') && await p.evaluate(()=>!!document.querySelector('#side-1 .badge.turn') && !document.querySelector('#side-0 .badge.turn')),'先手（相手）の番と出る');

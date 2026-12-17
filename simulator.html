@@ -446,6 +446,16 @@ body.replaying #btnPhase, body.replaying #btnUndo, body.replaying #btnFx, body.r
 .pwr.tot{color:var(--txt);font-weight:800;font-size:12px;border-top:1px solid var(--line);margin-top:2px;padding-top:2px}
 /* 盤面: バトル中のホロビトのパワー（いまの合計）。上がっていれば緑、下がっていれば赤 */
 .cpow.up{color:#1f8a2a} .cpow.dn{color:#c0272d}
+/* 準備④: 最初の手札を大きく並べ、引き直すかを決める（依頼者の指示 2026-12-17「最初の手札見やすくして欲しい。マリガンするかどうかがかかってるから。効果確認のためにタップもできるようにしたい」） */
+#mullpanel:empty{display:none}
+.mullbox{background:#1f1818;border:2px solid var(--gold);border-radius:12px;padding:10px;margin:8px 0}
+.mullh{font-weight:800;font-size:15px;color:var(--gold);text-align:center}
+.mullsub{font-size:12px;color:var(--sub);text-align:center;margin:4px 0 8px;line-height:1.5}
+.mullgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:720px;margin:0 auto 10px}
+@media (min-width:900px){ .mullgrid{grid-template-columns:repeat(6,minmax(0,1fr));max-width:1000px} }
+.mullc{background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:center;min-width:0}
+.mullc .fxcard{flex:none;width:100%}
+.mullbox .sgrid{max-width:520px;margin:0 auto}
 #pickbar{position:fixed;left:8px;right:8px;top:8px;z-index:95;display:none;background:#2a2020;border:2px solid var(--gold);border-radius:10px;padding:8px 10px;font-size:13px;gap:8px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.6)}
 #pickbar.on{display:flex}
 #pickbar .pkmain{flex:1;min-width:0}
@@ -573,6 +583,7 @@ body.replaying #btnPhase, body.replaying #btnUndo, body.replaying #btnFx, body.r
     <p>※ 元情報は「開発中の画像」であり、製品版と異なる場合があります。</p>
   </details>
 
+  <div id="mullpanel" class="playonly"></div>
   <div id="board">
     <div class="side" data-pi="1" id="side-1"></div>
     <div class="facing" id="facingMark"><span class="lnlab">第1ライン</span><span class="lnlab">第2ライン</span><span class="lnlab">第3ライン</span><span class="lnlab">第4ライン</span><span class="lnlab">第5ライン</span></div>
@@ -4732,6 +4743,34 @@ function openCatalogSheet(key, refresh){
   if (refresh && sheetWrap.classList.contains("on")){ var top = sheetEl.scrollTop; sheetEl.innerHTML = h; sheetEl.scrollTop = top; }
   else openSheet(h);
 }
+// 準備④の欄: 引き直すかをこの端末で決める側ごとに、手札を大きく並べる。カードを押すと効果を確かめられる（見るだけ）
+function mullPanelHTML(){
+  if (state.phase >= 0 || state.prep !== "mull"){ ol.mullReq = null; return ""; }
+  if (replay) return "";
+  var h = "";
+  [0, 1].forEach(function(pi){
+    var P = state.players[pi];
+    var mine = ol.on ? (pi === 0 && (olHolder() ? !P.mull : !!ol.mullReq)) : (!P.mull && !isAI(pi));
+    if (!mine) return;
+    var ans = ol.on && !olHolder();   // オンライン対戦の部屋に入った側: 相手の端末からの質問に答える
+    var btn = function(redraw, label, cls){
+      return ans ? '<button class="' + (cls || "") + '" data-mullans="' + redraw + '">' + label + '</button>'
+                 : '<button class="' + (cls || "") + '" data-prep="mull" data-pi="' + pi + '" data-redraw="' + redraw + '">' + label + '</button>'; };
+    h += '<div class="mullbox" data-mullpi="' + pi + '"><div class="mullh">④ ' + (ol.on ? "あなた" : SIDE_NAME[pi]) + 'の最初の手札（' + P.hand.length + '枚）</div>' +
+      '<div class="mullsub">引き直しますか？（一度だけ。引き直すと手札を全て山札に戻して混ぜ、6枚引きます）<br>カードを押すと、効果を確かめられます</div>' +
+      '<div class="mullgrid">' + P.hand.map(function(c){
+        return '<button class="mullc" data-mullview="' + esc(c.uid) + '">' + picHTML(c, esc(nm(c)), "", true) + '</button>'; }).join("") + '</div>' +
+      '<div class="sgrid c2">' + btn(1, "引き直す") + btn(0, "このまま始める", "primary") + '</div></div>';
+  });
+  return h;
+}
+// 手札のカードを見るだけの画面（準備④）
+function mullViewSheet(uid){
+  var f = findCard(uid); if (!f) return;
+  var c = f.card, d = cardDef(c);
+  openSheet('<h3>' + (d ? esc(d.name) : "未確定カード") + '<small>手札</small></h3>' + imageHTML({ key:c.key, up:true }) + detailHTML(c) +
+    '<div class="sgrid c1"><button data-close="1">手札の確認に戻る</button></div>');
+}
 function boardIsEmpty(){
   return state.players.every(function(P){
     return !P.hand.length && !P.heart.length && !P.ena.length && !P.waza.length &&
@@ -4813,6 +4852,8 @@ function render(){
   pwe.innerHTML = pw; pwe.className = pw ? "on" : "";
   document.getElementById("fxlog").style.display = picking ? "none" : "";
   document.getElementById("guide").style.display = boardIsEmpty() ? "" : "none";
+  var mp = document.getElementById("mullpanel"), mh = mullPanelHTML();
+  if (mp.innerHTML !== mh) mp.innerHTML = mh;
   document.getElementById("roundLbl").textContent = "ラウンド " + state.round;
   document.getElementById("phaseLbl").textContent = state.phase < 0 ? "準備" : PHASES[state.phase];
   document.getElementById("btnUndo").disabled = !undoStack.length || !!replay || ol.on;
@@ -5888,8 +5929,8 @@ var OL_ANSWER = {
     if (isAI(0)){ var P = state.players[0];
       var ok = P.hand.filter(function(c){ var d = cardDef(c); return aiKnown(c) && d.type === "ホロビト" && typeof d.cost === "number" && d.cost <= 2; }).length >= 1;
       return olAnswer(req, { redraw:!ok }); }
-    fxChoose("④手札を引き直しますか？（一度だけ。手札を全て山札に戻して混ぜ、6枚引きます）", ["引き直す", "このまま"],
-      function(i){ olAnswer(req, { redraw: i === 0 }); }, function(){ olAnswer(req, { redraw:false }); }, "準備④（あなたの番）", "", null);
+    // 盤面の上の欄に、手札を大きく並べて聞く（mullPanelHTML）
+    ol.mullReq = req; render();
   },
   // 表になったカードの中身を見せる（自分のカードで、表向きに置かれたものだけ）
   reveal: function(req, d){
@@ -6089,7 +6130,7 @@ function olLeave(){
   if (!ol.on) return;
   ol.closing = true;
   (ol.unsub || []).forEach(function(u){ try { u(); } catch (e){} });
-  ol.on = false; ol.closing = false; ol.wait = null; ol.peer = null;
+  ol.on = false; ol.closing = false; ol.wait = null; ol.peer = null; ol.mullReq = null;
   olStoreSession();
   try { state = ol.offline ? JSON.parse(ol.offline) : (load() || newState()); } catch (e){ state = load() || newState(); }
   undoStack = []; fxClear(); fxLog("オンライン対戦をやめました（1人で遊んでいた盤面に戻りました）"); closeSheet(); render();
@@ -6543,6 +6584,9 @@ document.getElementById("btnPhase").addEventListener("click", function(){
 });
 // 準備（先手を決めて配る・引き直すか決める）と、バトルの再開。ヘッダーとガイドのボタン
 document.addEventListener("click", function(e){
+  var mv = e.target.closest("button[data-mullview]"); if (mv){ mullViewSheet(mv.dataset.mullview); return; }
+  var ma = e.target.closest("button[data-mullans]");
+  if (ma){ var rq = ol.mullReq; ol.mullReq = null; if (rq) olAnswer(rq, { redraw: ma.dataset.mullans === "1" }); render(); return; }
   var t = e.target.closest("button[data-prep], button[data-flow], button[data-ol-lobby]"); if (!t) return;
   if (t.dataset.olLobby){ olLobbySheet(); return; }
   if (t.dataset.prep === "deal"){
