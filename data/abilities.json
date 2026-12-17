@@ -2406,6 +2406,38 @@
       ]
     }
   ],
+  "HB02-032": [
+    {
+      "effects": [
+        "neighbors_gain_following"
+      ],
+      "sub": [
+        {
+          "effects": [
+            {
+              "part": "power_plus",
+              "args": {
+                "n": 3000
+              }
+            }
+          ]
+        },
+        {
+          "conditions": [
+            "won_battle_cond"
+          ],
+          "effects": [
+            {
+              "part": "opp_damage_plus",
+              "args": {
+                "n": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "HB02-033": [
     {
       "keyword": "double_overbeat"

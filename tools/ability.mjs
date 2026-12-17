@@ -108,6 +108,8 @@ export function render(ab, parts = loadParts()) {
     const { p } = P(ab.note);
     s += (ref(ab.note).sep || "") + p.text;
   }
+  // 「…は以下の効果を得る。」のあとに「・」の文が続く形（幻陽合身 ナナヒナ HB02-032）
+  for (const x of ab.sub || []) s += "\n・" + render(x, parts);
   return s;
 }
 
@@ -342,7 +344,14 @@ export function parse(text, parts = loadParts()) {
 
   // 全候補のうち、印字と完全に一致し、自由な引数に入る文字が最も少ないものを採る
   let pick = null;
-  for (const gen of [keyword(0), sentence(0)])
+  // 文のあとに「・」の文が続く形（「…は以下の効果を得る。」のあと。キーワードの「・」と同じく sub に入れる）
+  function* withSubs(pos) {
+    for (const x of sentence(pos)) {
+      if (x.end === text.length || !text.startsWith("\n・", x.end) || x.ab.sub) continue;
+      for (const y of subs(x.end + 2)) yield { ab: { ...x.ab, sub: y.list }, end: y.end, cost: x.cost + y.cost };
+    }
+  }
+  for (const gen of [keyword(0), sentence(0), withSubs(0)])
     for (const x of gen) {
       if (x.end !== text.length) continue;
       if (render(x.ab, parts) !== text) continue;

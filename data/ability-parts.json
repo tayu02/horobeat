@@ -109,6 +109,10 @@
       "role": "効果条件",
       "text": "このバトルに勝った"
     },
+    "won_battle_cond": {
+      "role": "効果条件",
+      "text": "バトルに勝った"
+    },
     "boost_used_on_this": {
       "role": "効果条件",
       "text": "このホロビトにブーストを使っている"
@@ -613,6 +617,14 @@
     "that_holobito_damage_plus": {
       "role": "効果",
       "text": "そのホロビトが相手プレイヤーに与えるダメージを+{n}する"
+    },
+    "neighbors_gain_following": {
+      "role": "効果",
+      "text": "このホロビトの両隣のラインのホロビトは以下の効果を得る"
+    },
+    "opp_damage_plus": {
+      "role": "効果",
+      "text": "相手プレイヤーに与えるダメージを+{n}する"
     },
     "may_play_selected_to_new_line": {
       "role": "効果",
