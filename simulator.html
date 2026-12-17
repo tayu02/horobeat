@@ -1685,16 +1685,17 @@ var PART_FX = {
       var t = a.target === "このホロビト" ? [x.user || x.card] : (!a.target && x.sel ? x.sel : null);
       if (!t) return fxManual(a, "recover", next);
       done(t); } },
-  opponent_discard:        { how:"選択", why:"相手の手札から選ばせる。捨てる先は未確定なので手で",
+  opponent_discard:        { how:"選択", why:"相手の手札から、相手に選ばせて墓地に置く（捨てたカードは墓地へ。依頼者の判断 2026-12-17「捨てるは墓地です」。総合ルール 8.3.4.1 もドロートリガーの「このワザを捨て」を「墓地へ送り」としている。rules_guess.md A-26）",
     run:function(x, a, next, stop){
       var o = 1 - x.pi;
       var discard = function(uid){
+        var c = findCard(uid).card;
         focusTgt(uid);
-        fxLog("捨てるカード: " + nm(findCard(uid).card) + "。捨てる先は未確定なので、開いたメニューから置き場所を選んでください");
-        // メニューを閉じてから続きを処理する（続きの質問がメニューを上書きしないように）
-        openCardSheet(uid, o, true, next); };
+        moveCard(uid, c.owner, "grave"); c.up = true; c.turned = false; x.didSo = true;
+        fxLog(SIDE_NAME[o] + "は手札の " + nm(c) + " を捨てた（墓地へ）");
+        render(); next(); };
       var hs = state.players[o].hand.map(function(c){ return c.uid; });
-      // AI が捨てるカードを選ぶ。捨てる先は未確定なので、いつもどおり人に聞く
+      // AI が捨てるカードを選ぶ
       if (isAI(o) && hs.length) return aiLater(function(){ aiSay(o, "捨てる手札を選んだ（内容が分からないカード → コストが小さいもの）"); discard(aiPickDiscard(hs)); });
       // オンライン対戦: 捨てる手札は、相手の端末で相手が選ぶ（捨てたカードは表になる）
       if (isRemote(o) && hs.length) return olAsk("discard", { n:a.n }, function(r){

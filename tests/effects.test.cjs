@@ -188,7 +188,8 @@ async function run(label, viewport, touch){
   const hc=await p.evaluate(()=>[...document.querySelectorAll('.card.pickable')].length);
   ok(hc===2,'相手の手札2枚が候補として光る');
   s=await S(); await tapCard(s.players[1].hand[1].uid); await wait(100);
-  ok(await p.evaluate(()=>document.getElementById('sheetwrap').classList.contains('on') && document.querySelector('#sheet h3').textContent.includes('疾風のカマイチ')),'選んだカードのメニューが開き、置き場所は手で選ぶ（捨てる先は未確定）');
+  s=await S();
+  ok(s.players[1].grave.some(c=>c.key==='HD01-005') && s.players[1].hand.length===1 && !(await p.evaluate(()=>document.getElementById('sheetwrap').classList.contains('on'))),'選んだカードは聞かずに墓地へ置く（捨てる＝墓地。rules_guess.md A-26）');
 
   // 13. エナ詠みの条件を満たさないとき
   await setup({line:[['HB01-063']], ena:['HD02-001']},{hand:['HB01-001']});

@@ -411,7 +411,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(pw.on==='on' && pw.who.includes('自分の効果') && pw.who.includes('不死火') && pw.who.includes('自分 第1ライン') && pw.who.includes('選ぶのは相手'),'HB01-063: 選ぶ案内の上に「自分の効果」・カード名・場所・「選ぶのは相手」を出す '+JSON.stringify(pw));
   ok(pw.msg.includes('相手の手札から') && pw.msg.includes('必ず捨てる') && pw.cancel==='none','HB01-063: 相手が必ず捨てるので「やめる」を出さない '+JSON.stringify(pw));
   await tap(pk[0]);
-  ok((await log()).includes('捨てるカード') && (await sheet()).includes('移動'),'HB01-063: 選ぶと、置き場所は未確定なのでそのカードのメニューを開く');
+  s=await S();
+  ok(s.players[1].grave.some(c=>c.uid===pk[0]) && s.players[1].hand.length===1 && (await log()).includes('捨てた（墓地へ）') && !(await p.evaluate(()=>document.getElementById('sheetwrap').classList.contains('on'))),
+     'HB01-063: 選んだカードは聞かずに墓地へ置く（捨てる＝墓地。依頼者の判断 2026-12-17。rules_guess.md A-26）');
   await close();
   // 相手の HB01-063 で、自分が捨てる（依頼者の報告 2026-12-17: 誰の何の効果か分からず、「やめる」も押せてしまった）
   await setup({hand:['HD02-003','HD01-001']},{line:[['HB01-063']], ena:['HD02-001','HD02-001','HD02-001']});
@@ -548,9 +550,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(!(await q()).includes('種族'),'HD02-013: 共鳴は、種族「スザク・ブラッド」が「スザク」を含むので、聞かずに満たす');
   pk=await picks();
   ok(pk.length===1,'HD02-013: 使ったとき → 相手の手札が光る'); await tap(pk[0]);
-  ok(await p.isVisible('#sheet button[data-mv="grave"]'),'HD02-013: 選んだ相手のカードのメニューが開き、置き場所を選べる（捨てる先は未確定）');
-  await click('button[data-mv="grave"]');
-  ok((await S()).players[1].grave.some(c=>c.key==='HD02-003'),'HD02-013: 相手のカードを墓地に置ける');
+  ok((await S()).players[1].grave.some(c=>c.key==='HD02-003'),'HD02-013: 選んだ相手のカードは聞かずに墓地へ（捨てる＝墓地）');
   await settle();
   ok(!(await q()).includes('どちらを先に') && (await hand(0))===1,'HD02-013: このバトルに勝ったとき → 自分は1枚引く（勝ったときの効果はダメージより先。順番は聞かない。総合ルール 6.3.2.7）');
 
@@ -1464,7 +1464,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   pk=await picks(); s=await S();
   ok(s.players[0].hand.length===1 && pk.length===2 && s.players[1].hand.every(c=>pk.includes(c.uid)),'HB02-059: 勝ったとき、カードを1枚引き、相手の手札が光る（選ぶのは相手）');
   await tap(pk[0]);
-  ok((await log()).includes('捨てるカード'),'HB02-059: 相手が捨てるカードを選ぶ');
+  ok((await log()).includes('捨てた（墓地へ）') && (await S()).players[1].grave.some(c=>c.uid===pk[0]),'HB02-059: 相手が選んだカードを墓地へ捨てる');
   await close();
 
   // HB02-090 夕陽にほえろ 九郎坊: バトルが終わったとき、正面のホロビトのコストが8以下なら、このカードと正面のホロビトの一番上のカードを持ち主の手札に戻す
