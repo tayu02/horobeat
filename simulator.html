@@ -448,7 +448,13 @@ body.replaying #btnPhase, body.replaying #btnUndo, body.replaying #btnFx, body.r
 .cpow.up{color:#1f8a2a} .cpow.dn{color:#c0272d}
 #pickbar{position:fixed;left:8px;right:8px;top:8px;z-index:95;display:none;background:#2a2020;border:2px solid var(--gold);border-radius:10px;padding:8px 10px;font-size:13px;gap:8px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.6)}
 #pickbar.on{display:flex}
-#pickbar span{flex:1}
+#pickbar .pkmain{flex:1;min-width:0}
+/* 誰のどのカードの効果で、誰が選ぶのか（依頼者の指示 2026-12-17「どちらのプレイヤーの誰の効果でどちらかが何をしないといけないのか、わかりやすくしてほしい」） */
+#pickwho{display:none;font-size:11.5px;color:var(--sub);margin-bottom:3px;line-height:1.4}
+#pickwho.on{display:block}
+#pickwho .pkside{display:inline-block;padding:0 6px;border-radius:6px;font-weight:800;color:#fff;margin-right:4px}
+#pickwho .pkside.s0{background:#2b6cb0} #pickwho .pkside.s1{background:#b83232}
+#pickwho .pkby{color:var(--txt);font-weight:700}
 #fxlog{cursor:pointer;position:fixed;left:8px;right:8px;bottom:8px;z-index:90;display:none;background:#1b1414;border:1px solid var(--gold);border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 4px 18px rgba(0,0,0,.6)}
 #fxlog .fxlines{max-height:30vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #fxlog.on{display:block}
@@ -592,7 +598,7 @@ body.replaying #btnPhase, body.replaying #btnUndo, body.replaying #btnFx, body.r
 
 <div id="motion"></div>
 <div id="sheetwrap"><div id="sheetbg"></div><div id="sheet"></div></div>
-<div id="pickbar"><span id="pickmsg"></span><button class="mini" id="pickCancel">やめる</button></div>
+<div id="pickbar"><div class="pkmain"><div id="pickwho"></div><span id="pickmsg"></span></div><button class="mini" id="pickCancel">やめる</button></div>
 <div id="fxlog"></div>
 <div id="replaybar"></div>
 
@@ -1695,7 +1701,7 @@ var PART_FX = {
         var f = r.uid && findCard(r.uid); if (r.cancel || !f) return next();
         if (!f.card.key && CARDS[r.key]) f.card.key = r.key;
         f.card.up = true; discard(r.uid); });
-      startPick(hs, SIDE_NAME[o] + "が捨てる手札を" + a.n + "枚選んでください（選ぶのは" + SIDE_NAME[o] + "）", discard, stop); } },
+      startPick(hs, SIDE_NAME[o] + "の手札から、捨てるカードを" + a.n + "枚選んでください（必ず捨てる）", discard, stop, null, { by:o, must:true }); } },
   may_reveal_from_hand:    { how:"選択", why:"任意なので見せないことも選べる。候補は手札の印字のコストで絞る（コストの増減は計算しない）。見せたカードは手札に残る",
     run:function(x, a, next){
       var P = state.players[x.pi];
@@ -3892,7 +3898,7 @@ function picHTML(c, cap, cls, reveal){
 function cardByUid(uid){ var f = uid && findCard(uid); return f ? f.card : null; }
 function focusHeadHTML(){
   var s = cardByUid(fxFocus.src), ts = fxFocus.tgt.map(cardByUid).filter(Boolean);
-  var h = s ? picHTML(s, '<b>効果</b>' + esc(nm(s)), "src") : "";
+  var h = s ? picHTML(s, '<b>' + (s.owner === 0 || s.owner === 1 ? SIDE_NAME[s.owner] + "の" : "") + '効果</b>' + esc(nm(s)), "src") : "";
   if (s && ts.length) h += '<div class="fxvs">→</div>';
   ts.slice(0, 2).forEach(function(c){ h += picHTML(c, '<b>対象</b>' + esc(nm(c)), "tgt", false); });
   return h ? '<div class="fxcards">' + h + '</div>' : "";
@@ -3949,15 +3955,31 @@ function battleHeadHTML(result){
   };
   return '<div class="fxcards">' + one(0) + '<div class="fxvs">VS</div>' + one(1) + '</div>';
 }
+// 選ぶ案内の上の行: 「相手の効果」○○（相手 第1ライン）・選ぶのは自分
+function pickWhoHTML(){
+  if (!picking) return "";
+  var s = cardByUid(picking.src), h = "";
+  if (s){
+    var w = whereCard(s), o = s.owner === 0 || s.owner === 1 ? s.owner : null;
+    h += (o !== null ? '<span class="pkside s' + o + '">' + SIDE_NAME[o] + 'の効果</span>' : "") + esc(nm(s)) + (w ? "（" + esc(w) + "）" : "");
+  }
+  if (picking.by === 0 || picking.by === 1)
+    h += (h ? "<br>" : "") + '選ぶのは<span class="pkby">' + SIDE_NAME[picking.by] + '</span>' + (picking.must ? "（必ず選ぶ）" : "");
+  return h;
+}
 function autoHead(){
   if (fxFocus.src || fxFocus.tgt.length) return focusHeadHTML();
   if (state.battle && state.phase === 2) return battleHeadHTML(false);
   return "";
 }
 // declineLabel を渡すと任意の選択になる。ボタンはその文言になり、押すと onCancel で処理を続ける
-function startPick(uids, prompt, onPick, onCancel, declineLabel){
+// opt.by: 選ぶプレイヤー。opt.must: 必ず選ぶ（相手のカードの効果で強制される など）。「やめる」を出さない
+// opt.src: 効果を出しているカード（省くと、いま処理している効果のカード）。案内の上に「どちらの、どのカードの効果か」を出す
+function startPick(uids, prompt, onPick, onCancel, declineLabel, opt){
+  opt = opt || {};
   if (!uids.length){ fxLog("選べる候補がない"); return onCancel(); }
-  picking = { set:{}, prompt:prompt, pick:onPick, cancel:onCancel, label:declineLabel || "やめる" };
+  picking = { set:{}, prompt:prompt, pick:onPick, cancel:onCancel, label:declineLabel || "やめる",
+              src: opt.src !== undefined ? opt.src : fxFocus.src, by: opt.by, must: !!opt.must && !declineLabel };
   uids.forEach(function(u){ picking.set[u] = true; });
   closeSheet(); render();
   var el = document.querySelector("#side-0 .card.pickable, #side-1 .card.pickable");
@@ -4689,6 +4711,9 @@ function render(){
   document.getElementById("pickbar").className = picking ? "on" : "";
   document.getElementById("pickmsg").textContent = picking ? picking.prompt : "";
   document.getElementById("pickCancel").textContent = picking ? picking.label : "やめる";
+  document.getElementById("pickCancel").style.display = picking && picking.must ? "none" : "";
+  var pw = pickWhoHTML(), pwe = document.getElementById("pickwho");
+  pwe.innerHTML = pw; pwe.className = pw ? "on" : "";
   document.getElementById("fxlog").style.display = picking ? "none" : "";
   document.getElementById("guide").style.display = boardIsEmpty() ? "" : "none";
   document.getElementById("roundLbl").textContent = "ラウンド " + state.round;
@@ -5720,7 +5745,9 @@ function olAsk(kind, data, cb){
   ol.seq = Math.max(ol.seq + 1, Date.now());               // 読み込み直しても、前の質問より大きい番号にする
   ol.wait = { seq:ol.seq, kind:kind, cb:cb };
   ol.forcePub = true; olPublish();
-  ol.net.set("games/" + ol.gid + "/rpc/req" + olSide(), { seq:ol.seq, kind:kind, data:data || {}, v:ol.ver });
+  data = data || {};
+  if (fxFocus.src && data.src === undefined) data.src = fxFocus.src;   // 相手の端末で「どのカードの効果か」を出す
+  ol.net.set("games/" + ol.gid + "/rpc/req" + olSide(), { seq:ol.seq, kind:kind, data:data, v:ol.ver });
   render();
 }
 function olOnRes(doc){
@@ -5731,6 +5758,7 @@ function olOnRes(doc){
 function olAnswer(req, data){
   ol.handled = req.seq;
   ol.net.set("games/" + ol.gid + "/rpc/res" + (1 - olSide()), { seq:req.seq, data:data });
+  if (req.data && req.data.src) focusReset();
   closeSheet(); picking = null; render();
 }
 function olOnReq(doc){
@@ -5738,6 +5766,9 @@ function olOnReq(doc){
   if (doc.v > ol.ver){ ol.queued = doc; return; }          // 盤面が届いてから答える
   if (doc.v < ol.ver){ ol.handled = doc.seq; return; }     // 盤面が先に進んでいる＝もう答えた質問（読み込み直したとき）
   var h = OL_ANSWER[doc.kind]; if (!h) return olAnswer(doc, {});
+  // 相手の端末で処理している効果のカード。選ぶ案内・質問の上に「相手の効果」として出す
+  var src = doc.data && doc.data.src;
+  if (src && findCard(src)) fxFocus = { src:src, tgt:[] };
   h(doc, doc.data || {});
 }
 // 相手の端末で選ぶ。ui: 自分で選ぶ画面。AI に任せている側（試験）なら AI の考え方で選ぶ
@@ -5834,7 +5865,7 @@ var OL_ANSWER = {
     if (!hs.length) return olAnswer(req, { cancel:true });
     var send = function(u){ olAnswer(req, { uid:u, key:ol.priv[u] }); };
     if (isAI(0)) return send(aiPickDiscard(hs));
-    startPick(hs, "相手の効果で、手札を" + (d.n || 1) + "枚捨てます。捨てるカードを選んでください", send, function(){ send(hs[0]); }, "やめる");
+    startPick(hs, "相手のカードの効果で、手札を" + (d.n || 1) + "枚捨てます。捨てるカードを選んでください（必ず捨てる）", send, function(){ send(hs[0]); }, null, { by:0, must:true, src:d.src || null });
   },
   // 自分のカードの効果で、手札からコスト N 以上のホロビトを見せる（任意）
   show: function(req, d){

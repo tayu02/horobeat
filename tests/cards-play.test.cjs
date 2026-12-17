@@ -406,9 +406,36 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await tap(await top(0,0)); await fxbtn('バトルに勝ったとき');
   pk=await picks(); s=await S();
   ok(pk.length===2 && s.players[1].hand.every(c=>pk.includes(c.uid)),'HB01-063: 相手の手札が光る（選ぶのは相手）');
+  // 依頼者の指示 2026-12-17: どちらのプレイヤーのどのカードの効果で、どちらが何をするのかを出す。強制なので「やめる」は出さない
+  let pw=await p.evaluate(()=>({who:document.getElementById('pickwho').textContent, on:document.getElementById('pickwho').className, msg:document.getElementById('pickmsg').textContent, cancel:getComputedStyle(document.getElementById('pickCancel')).display}));
+  ok(pw.on==='on' && pw.who.includes('自分の効果') && pw.who.includes('不死火') && pw.who.includes('自分 第1ライン') && pw.who.includes('選ぶのは相手'),'HB01-063: 選ぶ案内の上に「自分の効果」・カード名・場所・「選ぶのは相手」を出す '+JSON.stringify(pw));
+  ok(pw.msg.includes('相手の手札から') && pw.msg.includes('必ず捨てる') && pw.cancel==='none','HB01-063: 相手が必ず捨てるので「やめる」を出さない '+JSON.stringify(pw));
   await tap(pk[0]);
   ok((await log()).includes('捨てるカード') && (await sheet()).includes('移動'),'HB01-063: 選ぶと、置き場所は未確定なのでそのカードのメニューを開く');
   await close();
+  // 相手の HB01-063 で、自分が捨てる（依頼者の報告 2026-12-17: 誰の何の効果か分からず、「やめる」も押せてしまった）
+  await setup({hand:['HD02-003','HD01-001']},{line:[['HB01-063']], ena:['HD02-001','HD02-001','HD02-001']});
+  await p.evaluate(()=>{ state.first=1; render(); });   // 相手の召喚フェイズにして、相手のカードのメニューを開けるようにする
+  await tap(await top(1,0)); await fxbtn('バトルに勝ったとき');
+  pk=await picks(); s=await S();
+  pw=await p.evaluate(()=>({who:document.getElementById('pickwho').textContent, cancel:getComputedStyle(document.getElementById('pickCancel')).display}));
+  ok(pk.length===2 && s.players[0].hand.every(c=>pk.includes(c.uid)) && pw.who.includes('相手の効果') && pw.who.includes('相手 第1ライン') && pw.who.includes('選ぶのは自分') && pw.cancel==='none',
+     'HB01-063（相手のカード）: 自分の手札が光り、「相手の効果」「選ぶのは自分」を出し、「やめる」は出さない '+JSON.stringify(pw));
+  await tap(pk[0]); await close();
+  pw=await p.evaluate(()=>({on:document.getElementById('pickwho').className, cancel:document.getElementById('pickCancel').style.display}));
+  ok(pw.on==='' ,'HB01-063: 選び終わると、効果の案内の行は消える');
+  // オンライン対戦: 相手の端末で処理している相手の HB01-063 で、自分の端末で捨てる手札を選ぶ。どのカードの効果かを一緒に受け取って出す
+  await setup({hand:['HD02-003','HD01-001']},{line:[['HB01-063']]});
+  pw=await p.evaluate(()=>{
+    window.__olSent=[]; window.__olNet0=ol.net; ol.net={ set:function(path,d){ __olSent.push({path:path,d:d}); } }; ol.gid='T'; ol.handled=0;
+    olOnReq({ seq:7, v:ol.ver, kind:'discard', data:{ n:1, src:state.players[1].line[0][0].uid } });
+    return { who:document.getElementById('pickwho').textContent, cancel:getComputedStyle(document.getElementById('pickCancel')).display, msg:document.getElementById('pickmsg').textContent };
+  });
+  ok(pw.who.includes('相手の効果') && pw.who.includes('不死火') && pw.who.includes('選ぶのは自分') && pw.msg.includes('必ず捨てる') && pw.cancel==='none',
+     'オンライン対戦: 相手の端末の効果で捨てるときも、「相手の効果」・カード名・「選ぶのは自分」を出し、「やめる」は出さない '+JSON.stringify(pw));
+  pk=await picks(); await tap(pk[0]);
+  pw=await p.evaluate(()=>{ const r=__olSent.map(m=>m.d); ol.net=__olNet0; ol.gid=null; ol.handled=0; return { r:r, who:document.getElementById('pickwho').className, src:fxFocus.src }; });
+  ok(pw.r.length===1 && pw.r[0].seq===7 && pw.r[0].data.uid===pk[0] && pw.who==='' && !pw.src,'オンライン対戦: 選んだカードを答え、効果の案内の行は消える '+JSON.stringify(pw));
   await setup({line:[['HB01-063']], ena:['HD02-001','HD02-001']},{hand:['HD02-003']});
   await tap(await top(0,0)); await fxbtn('バトルに勝ったとき');
   ok((await picks()).length===0 && (await log()).includes('満たしていない'),'HB01-063: 緑のエナ2枚 → 発動しない');
