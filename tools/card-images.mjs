@@ -11,6 +11,13 @@ import { readFileSync, existsSync } from "node:fs";
 // カード画像のパス: <dir>/<弾>/<key>.webp
 export const setOf = key => String(key).split("-")[0];
 export const imagePath = (dir, key) => `${dir}/${setOf(key)}/${key}.webp`;
+// 通常の刷り以外の画像（printings）: <key>~<刷りの番号>。刷りの番号は cards.json の printings の何番目か（1から。0番目は images の画像）
+export const artKey = (key, n) => `${key}~${n}`;
+export function artKeys(m) {
+  const out = [];
+  for (const [k, ps] of Object.entries(m.printings || {})) for (const n of Object.keys(ps)) out.push(artKey(k, n));
+  return out;
+}
 
 export function checkImages(cards) {
   const m = JSON.parse(readFileSync("data/card-images.json", "utf8"));
@@ -23,6 +30,18 @@ export function checkImages(cards) {
     if (!existsSync(imagePath(m.dir, k))) missing.push(k);
   }
   for (const k of Object.keys(pend)) if (!keys.has(k)) errors.push(`画像の保留に ${k} があるが、cards.json にない`);
+  // 刷りごとの画像
+  const byKey = Object.fromEntries(cards.map(c => [c.key, c]));
+  for (const [k, ps] of Object.entries(m.printings || {})) {
+    const c = byKey[k];
+    if (!c) { errors.push(`刷りの画像の台帳に ${k} があるが、cards.json にない`); continue; }
+    if (!(k in imgs)) errors.push(`${k} は通常の刷りの画像（images）がないのに、ほかの刷りの画像だけがある`);
+    for (const [n, o] of Object.entries(ps)) {
+      if (!/^[1-9][0-9]*$/.test(n) || +n >= c.printings.length) errors.push(`${k} の刷りの番号 ${n} は cards.json の printings にない（1〜${c.printings.length - 1}）`);
+      if (!o || !o.source) errors.push(`${artKey(k, n)} に source（出典）がない`);
+      if (!existsSync(imagePath(m.dir, artKey(k, n)))) missing.push(artKey(k, n));
+    }
+  }
   // 受け取った元の画像（告知画像など）は images/originals/<弾>/ に置き、台帳 originals に記録する
   for (const [path, o] of Object.entries(m.originals || {})) {
     if (!/^images\/originals\/[A-Z]+[0-9]*\/[^/]+$/.test(path)) errors.push(`元の画像 ${path} は images/originals/<弾>/<ファイル名> に置く`);
@@ -41,12 +60,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { manifest, errors, missing } = checkImages(cards);
   if (process.argv.includes("--files")) {
     const files = {};
-    for (const k of Object.keys(manifest.images)) if (!missing.includes(k)) files[imagePath(manifest.dir, k)] = imagePath(manifest.dir, k);
+    for (const k of Object.keys(manifest.images).concat(artKeys(manifest))) if (!missing.includes(k)) files[imagePath(manifest.dir, k)] = imagePath(manifest.dir, k);
     console.log(JSON.stringify(files));
     if (missing.length) console.error(`手元にない画像 ${missing.length} 枚（アーティファクトに既にあれば問題ない）: ${missing.join(", ")}`);
   } else {
     if (errors.length) { console.error(`NG: ${errors.length} 件`); errors.forEach(e => console.error("  FAIL " + e)); process.exit(1); }
-    console.log(`OK: 画像 ${Object.keys(manifest.images).length} 枚、保留 ${Object.keys(manifest.pending).length} 枚` +
+    console.log(`OK: 画像 ${Object.keys(manifest.images).length} 枚（ほかの刷りの画像 ${artKeys(manifest).length} 枚）、保留 ${Object.keys(manifest.pending).length} 枚` +
       (missing.length ? `（手元にない画像 ${missing.length} 枚: ${missing.join(", ")}）` : ""));
   }
 }

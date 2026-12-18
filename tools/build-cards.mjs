@@ -1,6 +1,6 @@
 // 検証済みの data/cards.json を simulator.html の @@CARDS@@ ブロックへ埋め込む。
 // simulator.html を単体で開けるようにするための工程。cards.json が正本。
-import { imagePath } from "./card-images.mjs";
+import { imagePath, artKeys } from "./card-images.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { validateCards } from "./validate-cards.mjs";
 
@@ -35,6 +35,7 @@ const enc = v => JSON.stringify(v).replace(/<\//g, "<\\/");
 const im = JSON.parse(readFileSync("data/card-images.json", "utf8"));
 const images = {};
 for (const k of Object.keys(im.images)) images[k] = imagePath(im.dir, k);   // images/cards/<弾>/<key>.webp
+for (const k of artKeys(im)) images[k] = imagePath(im.dir, k);               // ほかの刷り: images/cards/<弾>/<key>~<刷りの番号>.webp
 out = out.slice(0, i) + `${AB}\n// 生成物。編集しないこと。正本は data/ability-parts.json と data/abilities.json と data/card-images.json\n` +
   `var PARTS = ${enc(parts)};\nvar ABILITY_MAP = ${enc(abil)};\n` +
   `var CARD_IMAGES = ${enc(images)};\nvar CARD_IMAGE_PENDING = ${enc(im.pending)};\n` +
