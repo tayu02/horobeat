@@ -250,7 +250,10 @@ async function run(label, viewport, touch){
   // ---- 同じ部屋のまま、次の試合を始める（依頼者の報告 2026-11-23「対戦をスタートさせるボタンがなくて」）----
   ok((await flow(A)).includes('もう一度対戦する') && (await flow(B)).includes('部屋を作った人が「もう一度対戦する」を押すと'),
      '勝敗が出たら、部屋を作った側に「もう一度対戦する」、入った側に待つ案内が出る');
-  await A.click('#flow button[data-ol-lobby]');
+  ok(await ev(A, () => document.getElementById('winov').classList.contains('on') && !!document.querySelector('#winov button[data-ol-lobby]'))
+     && await ev(B, () => document.getElementById('winov').classList.contains('on') && !document.querySelector('#winov button[data-ol-lobby]')),
+     '勝ち負けの大きな表示が両方に出て、「もう一度対戦する」は部屋を作った側の表示にだけある');
+  await A.click('#winov button[data-ol-lobby]');
   await tapSheet(A, 'button[data-ol="start"][data-first="1"]');
   ok(await until(() => ev(B, () => ol.on && !ol.loading && state.winner === undefined && state.prep === 'mull' && state.players[0].hand.length === 6)),
      '「相手が先手で始める」で、入った側の画面にも次の試合が配られる');

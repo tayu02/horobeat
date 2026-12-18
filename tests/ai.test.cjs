@@ -293,7 +293,10 @@ async function run(label, viewport, touch, full){
     const kinds=[...seen];
     ok(['エナチャージ','出す','召喚フェイズを終える'].every(k=>kinds.some(x=>x.includes(k))),'AI がエナチャージし、ホロビトを出し、フェイズを送った');
     console.log('    AI の記録の種類: '+kinds.length+' 種'); if(process.env.AI_KINDS) console.log(kinds.join('\n'));
+    ok(await p.evaluate(()=>document.getElementById('winov').classList.contains('on')),'1ゲーム終わると、勝ち負けの大きな表示が出る');
   }
+  // 勝敗の大きな表示が出ていたら閉じてから、上のボタンを押す
+  if(await p.evaluate(()=>document.getElementById('winov').classList.contains('on'))){ await p.click('#winov button[data-winclose]'); await wait(50); }
   // AI の 八参る 鬼灯&ガシャ(HB01-093): バトルが始まったとき、エナの青のワザを自分で選んで使う（コストは支払わない。2026-12-01 から自動）
   await pickAi('easy');
   await setup({line:[['HB01-001']]},{line:[['HB01-093']], ena:['HB01-085','HD01-001']},{first:0,phase:1});

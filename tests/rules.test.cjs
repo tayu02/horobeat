@@ -94,6 +94,8 @@ async function run(label, viewport, touch){
   s=await S();
   ok(s.winner===1 && (await flow()).includes('相手の勝利') && (await flow()).includes('勝利条件②'),'山札が0枚の先手はドローステップで引けず、相手の勝利（勝利条件②）');
   ok(await p.evaluate(()=>document.getElementById('btnPhase').disabled),'勝敗が決まったら「フェイズ送り」は押せない');
+  ok(await p.evaluate(()=>document.getElementById('winov').classList.contains('on') && document.getElementById('winbox').textContent.includes('敗北')),'勝敗が決まったら、大きく「敗北」の表示が出る');
+  await p.click('#winov button[data-winclose]'); await wait(50);
   await p.click('#btnUndo'); await wait(50);
   ok((await S()).winner===undefined && (await S()).phase===3,'「戻す」で勝敗の前に戻れる');
 

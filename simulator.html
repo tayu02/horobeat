@@ -56,7 +56,23 @@ button.mini{font-size:11px;padding:4px 7px;min-height:28px}
 #flow .step{white-space:nowrap}
 #flow .step.done{color:#7d7068;text-decoration:line-through}
 #flow .step.now{color:var(--gold);font-weight:700}
-#flow .win{background:var(--gold);color:#1a1212;font-weight:800;border-radius:6px;padding:3px 8px}
+#flow .win{background:var(--gold);color:#1a1212;font-weight:800;border-radius:6px;padding:4px 10px;font-size:16px}
+#flow .win.lose{background:#6b7fa8;color:#fff}
+/* 勝敗が決まったときの大きな表示（依頼者の指示 2026-12-18「勝った負けたはもう少し目立つように」） */
+#winov{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px}
+#winov.on{display:flex}
+.winbox{width:min(420px,100%);background:#1d1515;border:3px solid var(--gold);border-radius:16px;padding:24px 16px 16px;text-align:center;box-shadow:0 12px 48px rgba(0,0,0,.7);animation:winpop .35s ease-out}
+.winbox.lose{border-color:#6b7fa8}
+.winbox .wt{font-size:52px;font-weight:900;letter-spacing:.12em;line-height:1.1;color:var(--gold)}
+.winbox.lose .wt{color:#a9bde3}
+.winbox .ws{font-size:17px;font-weight:800;margin:6px 0 4px}
+.winbox .wy{font-size:13px;color:var(--sub);margin:0 0 16px}
+.winbox .wb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.winbox .wb button{padding:12px 6px;font-size:15px}
+.winbox .wb .full{grid-column:1/-1}
+.winbox .wb .wl{margin:4px 0 -2px;text-align:left}
+@keyframes winpop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){ .winbox{animation:none} }
 #flow .grp{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
 .badge.turn{background:var(--gold);color:#1a1212}
 /* 相手の召喚フェイズ中は、その側を少し暗くする（操作できない） */
@@ -622,6 +638,7 @@ body.replaying #btnPhase, body.replaying #btnUndo, body.replaying #btnFx, body.r
 
 <div id="motion"></div>
 <div id="sheetwrap"><div id="sheetbg"></div><div id="sheet"></div></div>
+<div id="winov"><div class="winbox" id="winbox"></div></div>
 <div id="pickbar"><div class="pkmain"><div id="pickwho"></div><span id="pickmsg"></span></div><button class="mini" id="pickCancel">やめる</button></div>
 <div id="fxlog"></div>
 <div id="replaybar"></div>
@@ -4966,7 +4983,7 @@ function flowHTML(){
     if (state.winner === undefined && !olHolder()) return code + '<span>相手の番です（相手の端末で操作しています）</span>';
   }
   if (replay) return '<span>📼 記録を見ています（' + (replay.i + 1) + ' / ' + replay.steps.length + '）。盤面は触れません。下の「閉じる」でいまの盤面に戻ります</span>';
-  if (state.winner !== undefined) return '<span class="win">★ ' + SIDE_NAME[state.winner] + 'の勝利</span><span>' + esc(state.winWhy || "") + '</span>' + againHTML();
+  if (state.winner !== undefined) return '<span class="win' + (state.winner === 1 ? " lose" : "") + '">' + (state.winner === 0 ? "★ " : "") + SIDE_NAME[state.winner] + 'の勝利</span><span>' + esc(state.winWhy || "") + '</span>' + againHTML();
   if (state.phase < 0){
     if (state.prep !== "mull")
       return '<span>準備：じゃんけんで先手を決めて配る（①②③）</span>' +
@@ -5003,6 +5020,26 @@ function flowHTML(){
 // 勝敗が出たあとに次の試合を始めるボタン（依頼者の報告 2026-11-23「対戦をスタートさせるボタンがなくて、先ほどのと続き状態で停止してる」）。
 // 1人のとき: 同じデッキで配り直す（先手を選ぶ）か、盤面を片付けて「はじめかた」でデッキを選び直す。
 // オンライン対戦: 部屋を作った側が、同じ部屋のまま次の試合を始める（相手は待つ）
+// 勝敗が決まったときの大きな表示。閉じたら同じ試合ではもう出さない（winAck）。記録を見ているあいだは出さない
+var winAck = null;
+function winKey(){ return state.winner === undefined ? null : [state.winner, state.winWhy, state.round, state.phase, (state.players[0].deck || []).length, (state.players[1].deck || []).length].join("|"); }
+function winOvHTML(){
+  var w = state.winner, me = w === 0;
+  var h = '<div class="wt">' + (me ? "勝利" : "敗北") + '</div>' +
+    '<div class="ws">' + (me ? "★ 自分の勝ち" : "相手の勝ち") + '（ラウンド ' + esc(String(state.round)) + '）</div>' +
+    '<p class="wy">' + esc(state.winWhy || "") + '</p><div class="wb">';
+  if (ol.on) h += (ol.host ? '<button class="primary full" data-ol-lobby="1">もう一度対戦する</button>' : '<p class="wy full">部屋を作った人が「もう一度対戦する」を押すと、次の試合が始まります</p>');
+  else h += '<p class="wy full wl">もう一度：</p><button class="primary" data-prep="deal" data-first="0">自分が先手</button>' +
+            '<button class="primary" data-prep="deal" data-first="1">相手が先手</button>' +
+            '<button data-prep="fresh">デッキを選び直す</button>';
+  return h + '<button data-winclose="1"' + (ol.on ? ' class="full"' : "") + '>盤面を見る</button></div>';
+}
+function renderWinOv(){
+  var ov = document.getElementById("winov"); if (!ov) return;
+  var k = winKey(), on = k !== null && k !== winAck && !replay;
+  if (on){ var box = document.getElementById("winbox"); box.className = "winbox" + (state.winner === 1 ? " lose" : ""); box.innerHTML = winOvHTML(); }
+  ov.className = on ? "on" : "";
+}
 function againHTML(){
   if (ol.on) return ol.host ? '<button class="mini primary" data-ol-lobby="1">もう一度対戦する</button>'
                             : '<span>部屋を作った人が「もう一度対戦する」を押すと、次の試合が始まります</span>';
@@ -5021,6 +5058,7 @@ function render(){
   document.getElementById("btnFx").textContent = fxOn() ? "効果: 自動" : "効果: 手動";
   document.getElementById("btnFx").className = "mini" + (fxOn() ? " on" : "");
   document.getElementById("pickbar").className = picking || fxPeek ? "on" : "";
+  renderWinOv();
   document.getElementById("pickmsg").textContent = picking ? picking.prompt : fxPeek ? "効果の処理の途中です。盤面を確かめたら「質問に戻る」を押してください" : "";
   document.getElementById("pickCancel").textContent = picking ? picking.label : fxPeek ? "質問に戻る" : "やめる";
   document.getElementById("pickCancel").style.display = picking && picking.must ? "none" : "";
@@ -6764,6 +6802,10 @@ document.getElementById("btnPhase").addEventListener("click", function(){
 });
 // 準備（先手を決めて配る・引き直すか決める）と、バトルの再開。ヘッダーとガイドのボタン
 document.addEventListener("click", function(e){
+  // 勝敗の表示: 「盤面を見る」か、まわりの暗いところを押すと閉じる。もう一度・選び直すは下の data-prep で行う
+  var wc = e.target.closest("button[data-winclose]") || (e.target.id === "winov" ? e.target : null);
+  if (wc){ winAck = winKey(); renderWinOv(); return; }
+  if (e.target.closest("#winov button")) { winAck = winKey(); renderWinOv(); }
   var mv = e.target.closest("button[data-mullview]"); if (mv){ mullViewSheet(mv.dataset.mullview); return; }
   var ma = e.target.closest("button[data-mullans]");
   if (ma){ var rq = ol.mullReq; ol.mullReq = null; if (rq) olAnswer(rq, { redraw: ma.dataset.mullans === "1" }); render(); return; }

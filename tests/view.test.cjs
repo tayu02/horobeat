@@ -2,7 +2,7 @@
 // 1. 「🌐 対戦」は「🎮 試遊」の横のタブ
 // 2. スマホで、下に出るログが自分の手札を隠さない（ログの高さの分だけページの下に余白を足す）
 // 2b. ログはどこをタップしても消える／2c. カードの詳細は画像をタップすると閉じる
-// 2d. 勝敗が出たら「もう一度」「デッキを選び直す」を出す
+// 2d. 勝敗が出たら「もう一度」「デッキを選び直す」を出す。画面の真ん中にも大きく「勝利」「敗北」を出す
 // 2e. 墓地がはみ出しても、どのカードにも届く
 // 3. バトル中は、パワーの内訳（印字・効果・ワザ・ブースト）と合計、印字からの増減をいつも出す
 const H = require('./harness.cjs');
@@ -99,6 +99,13 @@ async function run(label, viewport, touch){
   await p.evaluate(()=>{ setWinner(1,'試しの勝利'); render(); });
   const fl=await p.textContent('#flow');
   ok(fl.includes('相手の勝利') && fl.includes('もう一度') && fl.includes('デッキを選び直す'),'勝敗が出たら、案内の段に「もう一度」と「デッキを選び直す」が出る '+JSON.stringify(fl));
+  // 勝敗が出たら、画面の真ん中に大きく出す（依頼者の指示 2026-12-18「勝った負けたはもう少し目立つように」）
+  let wo=await p.evaluate(()=>({ on:document.getElementById('winov').classList.contains('on'), t:document.getElementById('winbox').textContent, lose:document.getElementById('winbox').classList.contains('lose') }));
+  ok(wo.on && wo.t.includes('敗北') && wo.t.includes('相手の勝ち') && wo.t.includes('試しの勝利') && wo.lose && wo.t.includes('盤面を見る') && wo.t.includes('デッキを選び直す'),'相手が勝ったら、画面の真ん中に大きく「敗北」と勝った理由・もう一度のボタンを出す '+JSON.stringify(wo));
+  await p.click('#winov button[data-winclose]'); await wait(150);
+  ok(!(await p.evaluate(()=>document.getElementById('winov').classList.contains('on'))),'「盤面を見る」で閉じ、盤面を確かめられる');
+  await p.evaluate(()=>render()); await wait(50);
+  ok(!(await p.evaluate(()=>document.getElementById('winov').classList.contains('on'))),'閉じたあとは、同じ試合ではもう出さない');
   ok(await p.isVisible('#flow button[data-prep="deal"][data-first="0"]'),'「もう一度」のボタンは画面に見えている');
   await p.click('#flow button[data-prep="deal"][data-first="0"]'); await wait(150);
   let sw=await S();
@@ -107,12 +114,20 @@ async function run(label, viewport, touch){
   ok(JSON.stringify(sw.players.map(P=>P.decklist))===dl0,'デッキは同じまま');
   await p.click('#btnUndo'); await wait(100);
   ok((await S()).winner===1,'「戻す」で、勝敗の出た盤面に戻せる');
+  ok(!(await p.evaluate(()=>document.getElementById('winov').classList.contains('on'))),'「戻す」で戻った同じ試合の勝敗では、大きな表示を出し直さない');
   await p.click('#flow button[data-prep="fresh"]'); await wait(200);
   sw=await S();
   ok(sw.winner===undefined && sw.phase<0 && sw.players.every(P=>P.hand.length===0 && P.line.every(l=>!l.length)) && JSON.stringify(sw.players.map(P=>P.decklist))===dl0,'「デッキを選び直す」で盤面を片付ける（デッキの登録はそのまま）');
   ok(await p.isVisible('#guideStarters select.dkpick[data-pi="0"]') && await p.isVisible('#guide button[data-prep="deal"]'),'「はじめかた」が出て、デッキのプルダウンと「先手で始める」が使える');
   await p.click('#btnUndo'); await wait(100);
   ok((await S()).winner===1,'これも「戻す」で戻せる');
+  // 自分が勝ったときは「勝利」。大きな表示の「相手が先手」から次の試合を配れる
+  await p.evaluate(()=>{ prepDeal(0); setWinner(0,'試しの勝ち'); render(); }); await wait(100);
+  wo=await p.evaluate(()=>({ on:document.getElementById('winov').classList.contains('on'), t:document.getElementById('winbox').textContent, lose:document.getElementById('winbox').classList.contains('lose') }));
+  ok(wo.on && wo.t.includes('勝利') && wo.t.includes('自分の勝ち') && !wo.lose,'自分が勝ったら、大きく「勝利」と出す '+JSON.stringify(wo));
+  await p.click('#winov button[data-prep="deal"][data-first="1"]'); await wait(200);
+  sw=await S();
+  ok(sw.winner===undefined && sw.first===1 && sw.prep==='mull' && !(await p.evaluate(()=>document.getElementById('winov').classList.contains('on'))),'大きな表示の「相手が先手」で、相手が先手の新しい試合を配り、表示は消える');
   await p.evaluate(()=>{ fxClear(); });
 
   // ---- 2e. 墓地がはみ出しても、どのカードにも届く（2026-12-03。下のカードを効果で選べなかった）----
