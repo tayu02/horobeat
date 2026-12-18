@@ -349,6 +349,54 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(pk.length===2 && pk.includes(s.players[0].line[1][0].uid),'HD01-006: 自分のラインのホロビトが光る（出た七尾自身も含む）');
   await tap(s.players[0].line[1][0].uid);
   ok(!(await S()).players[0].line[1][0].turned,'HD01-006: 選んだダウンしているホロビトが縦向きになる（回復）');
+  // HB02-004 お憑かれ三つ目社員: このホロビトが回復したとき、カードを1枚引く。（ダウンしていなくても発動する）
+  await setup({hand:['HD01-006'], line:[[],[{k:'HB02-004',turned:true}]]});
+  await moveTo(await inZone(0,'hand','HD01-006'),'line',0);
+  s=await S(); await tap(s.players[0].line[1][0].uid);
+  s=await S();
+  ok(!s.players[0].line[1][0].turned && s.players[0].hand.length===1 && s.players[0].deck.length===9,'HB02-004: 効果で回復したとき → カードを1枚引く');
+  await setup({hand:['HD01-006'], line:[[],['HB02-004']]});
+  await moveTo(await inZone(0,'hand','HD01-006'),'line',0);
+  s=await S(); await tap(s.players[0].line[1][0].uid);
+  ok((await hand(0))===1 && (await log()).includes('総合ルール 9.1.3'),'HB02-004: ダウンしていなくても、回復したら引く（注記・総合ルール 9.1.3）');
+  await setup({line:[[{k:'HB02-004',turned:true}]]});
+  await tap(await top(0,0)); await click('button[data-tg]'); await wait(300);
+  s=await S();
+  ok(!s.players[0].line[0][0].turned && s.players[0].hand.length===1,'HB02-004: 盤面のカードを手で縦にした（回復した）ときも引く');
+  await setup({hand:['HB01-007'], line:[[{k:'HB02-004',turned:true}]]});
+  await moveTo(await inZone(0,'hand','HB01-007'),'line',0);
+  s=await S();
+  ok(s.players[0].line[0].length===2 && !s.players[0].line[0][0].turned && s.players[0].hand.length===0,'HB02-004: オーバービートでダウン状態が解除されても、回復したときの効果は発動させない（未確定。rules_guess.md B-4）');
+  await setup({hand:['HD01-006'], line:[[],[{k:'HB02-004',turned:true}]]}, {line:[['HB02-004']]});
+  await moveTo(await inZone(0,'hand','HD01-006'),'line',0);
+  s=await S(); await tap(s.players[0].line[1][0].uid);
+  ok((await hand(1))===0,'HB02-004: 相手のホロビトが回復しても、相手の効果は発動しない（回復したのは自分の HB02-004）');
+
+  // HB02-026 狸合 ポン左衛門: エナ詠み⑤（赤）・自分のホロビトが回復したとき、手札からそのホロビトよりコストが1〜2大きいコミューンのホロビトを
+  // 1体選び、そのホロビトにオーバービートさせてもよい（効果なのでコストは支払わない。総合ルール 6.2.5.5.2.2）
+  const PON=(ena)=>setup({hand:['HD01-006','HB01-007','HB01-008','HB01-009','PR-007','HB01-003'], line:[[],[{k:'HB01-001',turned:true}],['HB02-026']], ena:ena});
+  await PON([R(),R(),R(),R(),R()]);
+  await moveTo(await inZone(0,'hand','HD01-006'),'line',0);
+  s=await S(); await tap(s.players[0].line[1][0].uid);
+  pk=await picks(); s=await S();
+  const huid=k=>s.players[0].hand.find(c=>c.key===k).uid;
+  ok(pk.length===2 && pk.includes(huid('HB01-007')) && pk.includes(huid('HB01-008')),'HB02-026: 回復した雷獣 レオ（コスト2）より1〜2大きいコミューンのホロビト（コスト3・4）だけが光る（ナガレモノ・ファミリー・コスト2は光らない）');
+  ok(await p.evaluate(()=>{ const m=document.getElementById('pickmsg').textContent; return m.includes('コスト3〜4') && m.includes('コストは支払わない') && document.getElementById('pickCancel').textContent==='選ばない'; }),'HB02-026: 案内に、選べるコストの範囲と「コストは支払わない」が出て、「選ばない」も押せる');
+  await tap(huid('HB01-008'));
+  s=await S();
+  ok(s.players[0].line[1].length===2 && s.players[0].line[1][1].key==='HB01-008' && s.players[0].line[1][0].key==='HB01-001' && s.players[0].ena.every(c=>!c.turned),
+     'HB02-026: 選んだホロビトが、回復したホロビトの上にオーバービートで出る（エナは支払わない）');
+  await PON([R(),R(),R(),R(),R()]);
+  await moveTo(await inZone(0,'hand','HD01-006'),'line',0);
+  s=await S(); await tap(s.players[0].line[1][0].uid);
+  await p.click('#pickCancel'); await wait(150);
+  s=await S();
+  ok(s.players[0].line[1].length===1 && s.players[0].hand.length===5,'HB02-026: 選ばなければオーバービートしない（「てもよい」）');
+  await PON([R(),R(),R(),R()]);
+  await moveTo(await inZone(0,'hand','HD01-006'),'line',0);
+  s=await S(); await tap(s.players[0].line[1][0].uid);
+  s=await S();
+  ok((await picks()).length===0 && s.players[0].line[1].length===1,'HB02-026: 赤のエナが4枚ならエナ詠み⑤を満たさず、発動しない');
   let lg;
   // HD02-011 エナ詠み③（緑）・出たとき、手札からコスト7以上のホロビトを1体見せてもよい。そうしたなら1枚引く
   await setup({hand:['HD02-011','HB01-065','HD02-001'], ena:['HD02-001','HD02-001','HD02-001']});

@@ -733,6 +733,31 @@
     "return_it_to_hand": {
       "role": "効果",
       "text": "それを手札に戻す"
+    },
+    "own_holobito": {
+      "role": "発火条件1",
+      "text": "自分のホロビト"
+    },
+    "recovered": {
+      "role": "発火条件2",
+      "text": "回復した"
+    },
+    "note_fires_if_not_down": {
+      "role": "補足",
+      "text": "（ダウンしていなくても発動する）"
+    },
+    "note_fires_if_holobito_not_down": {
+      "role": "補足",
+      "text": "（ダウンしていないホロビトが回復しても発動する）"
+    },
+    "select_from_hand_cost_above_it": {
+      "role": "効果",
+      "text": "手札からそのホロビトよりコストが{from}〜{to}大きい{kind}のホロビトを{n}体選ぶ",
+      "ren": "手札からそのホロビトよりコストが{from}〜{to}大きい{kind}のホロビトを{n}体選び"
+    },
+    "may_overbeat_selected_onto_it": {
+      "role": "効果",
+      "text": "そのホロビトにオーバービートさせてもよい"
     }
   }
 }

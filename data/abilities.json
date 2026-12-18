@@ -2233,6 +2233,26 @@
       ]
     }
   ],
+  "HB02-004": [
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "recovered"
+      },
+      "effects": [
+        {
+          "part": "draw",
+          "args": {
+            "n": 1
+          }
+        }
+      ],
+      "note": {
+        "part": "note_fires_if_not_down",
+        "sep": "\n"
+      }
+    }
+  ],
   "HB02-021": [
     {
       "trigger": {
@@ -2323,6 +2343,42 @@
           }
         },
         "make_unused"
+      ]
+    }
+  ],
+  "HB02-026": [
+    {
+      "keyword": {
+        "part": "ena_yomi",
+        "args": {
+          "n": 5,
+          "color": "赤",
+          "subject": "このホロビト"
+        }
+      },
+      "sub": [
+        {
+          "trigger": {
+            "subject": "own_holobito",
+            "event": "recovered"
+          },
+          "effects": [
+            {
+              "part": "select_from_hand_cost_above_it",
+              "args": {
+                "from": 1,
+                "to": 2,
+                "kind": "コミューン",
+                "n": 1
+              }
+            },
+            "may_overbeat_selected_onto_it"
+          ],
+          "note": {
+            "part": "note_fires_if_holobito_not_down",
+            "sep": "\n"
+          }
+        }
       ]
     }
   ],
