@@ -366,7 +366,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await setup({hand:['HB01-007'], line:[[{k:'HB02-004',turned:true}]]});
   await moveTo(await inZone(0,'hand','HB01-007'),'line',0);
   s=await S();
-  ok(s.players[0].line[0].length===2 && !s.players[0].line[0][0].turned && s.players[0].hand.length===0,'HB02-004: オーバービートでダウン状態が解除されても、回復したときの効果は発動させない（未確定。rules_guess.md B-4）');
+  ok(s.players[0].line[0].length===2 && !s.players[0].line[0][0].turned && s.players[0].hand.length===0,'HB02-004: オーバービートでダウン状態が解除されても、回復したときの効果は発動しない（依頼者の判断。rules_guess.md A-29）');
   await setup({hand:['HD01-006'], line:[[],[{k:'HB02-004',turned:true}]]}, {line:[['HB02-004']]});
   await moveTo(await inZone(0,'hand','HD01-006'),'line',0);
   s=await S(); await tap(s.players[0].line[1][0].uid);
