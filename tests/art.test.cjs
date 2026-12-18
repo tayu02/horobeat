@@ -79,7 +79,30 @@ async function run(label, viewport, touch){
     return new Promise(r=>setTimeout(()=>r({ src:(document.querySelector('#sheet img.cimg')||{}).getAttribute('src'), pic:/HB01-002~1\.webp/.test(picHTML(c,'','',true)) }),500)); });
   ok(d.src==='images/cards/HB01/HB01-002~1.webp' && d.pic,'盤面のカードのメニュー・効果の画面の画像も、その絵柄（DR） '+JSON.stringify(d));
   await p.evaluate(()=>closeSheet());
-  ok(await p.evaluate(()=>{ const c={uid:'X',owner:0,key:'HB01-002',art:1,up:true}; return cardDef(c)===CARDS['HB01-002'] && nm(c)==='レオまる'; }),'絵柄が違っても、効果の処理が読むカードの中身はカード番号のもの');
+  ok(await p.evaluate(()=>{ const c={uid:'X',owner:0,key:'HB01-002',art:1,up:true}, d=cardDef(c), b=CARDS['HB01-002'];
+    return d.abilities===b.abilities && d.trigger===b.trigger && d.cost===b.cost && d.key==='HB01-002' && !d.artOf && nm(c)==='レオまる'; }),'絵柄が違っても、能力・トリガー・コストはカード番号のもの');
+  ok(await p.evaluate(()=>{ const c={uid:'X',owner:0,key:'HB01-028',art:1,up:true}; return cardDef(c)===CARDS['HB01-028']; }),'刷りで印字が違う項目がないカードは、カード番号の中身そのもの');
+
+  // --- 刷りで印字が違う項目は、その絵柄の刷りの印字で遊ぶ（rules_guess.md A-27） ---
+  d=await p.evaluate(()=>{
+    const uc={uid:'X1',owner:0,key:'HB01-014',up:true}, dr={uid:'X2',owner:0,key:'HB01-014',art:1,up:true};
+    const a=cardDef(uc), b=cardDef(dr), bo=boostOf(uc);
+    return { base:CARDS['HB01-014'].left_edge, alias:CARDS['HB01-014~1'].left_edge, aliasUc:JSON.stringify(CARDS['HB01-014'].printings[0].left_edge),
+      uc:JSON.stringify(a.left_edge), dr:b.left_edge, same:cardDef(uc)===a, boUc:bo && bo.n+'/'+bo.cost, boDr:boostOf(dr),
+      detUc:detailHTML(uc), detDr:detailHTML(dr), flUc:a.flavor.slice(0,4), flDr:b.flavor,
+      fl2:cardDef({uid:'X3',owner:0,key:'HB01-002',art:1,up:true}).flavor.slice(0,4), fl2b:CARDS['HB01-002'].flavor, fl2alias:CARDS['HB01-002~1'].flavor.slice(0,4) };
+  });
+  ok(d.base==='unknown' && d.alias===null,'カード番号そのものの左辺は unknown のまま、DR の別名は左辺なし（null） '+JSON.stringify([d.base,d.alias]));
+  ok(d.uc==='{"modifier":"+2000","cost":1}' && d.boUc==='2000/1' && d.same,'ヒナタを導く七尾(HB01-014) を UC の絵柄で入れると、左辺 +2000 ① のブーストとして使える '+d.uc+' '+d.boUc);
+  ok(d.dr===null && d.boDr===null,'DR の絵柄で入れると、左辺なし（ブーストとして使えない） '+JSON.stringify([d.dr,d.boDr]));
+  ok(d.detUc.includes('+2000') && d.detUc.includes('この絵柄の刷りの印字') && !d.detUc.includes('unknown'),'UC の絵柄の詳細: 左辺 +2000 と「この絵柄の刷りの印字」（unknown は出ない）');
+  ok(d.detDr.includes('左辺 なし') && d.detDr.includes('フレーバーの印字なし') && !d.detDr.includes('左辺 <b>+2000'),'DR の絵柄の詳細: 「左辺 なし」「フレーバーの印字なし」');
+  ok(d.flUc==='案ずるな' && d.flDr===null && d.fl2==='小さき身' && d.fl2b==='unknown' && d.fl2alias==='小さき身','フレーバーも、その絵柄の刷りの文 '+JSON.stringify([d.flUc,d.flDr,d.fl2,d.fl2b]));
+  d=await p.evaluate(()=>{ const hb=CARD_LIST.find(c=>c.key==='HB01-014'); openCatalogSheet('HB01-014');
+    return new Promise(r=>setTimeout(()=>{ const t0=document.querySelector('#sheet .cdetail').innerHTML; artSelect('HB01-014~1');
+      r({ t0, t1:document.querySelector('#sheet .cdetail').innerHTML }); },500)); });
+  ok(d.t0.includes('+2000') && d.t1.includes('左辺 なし'),'デッキ作りのカードの詳細でも、絵柄を変えると左辺の表示が変わる');
+  await p.evaluate(()=>closeSheet());
 
   // --- 保存・デッキコード ---
   d=await p.evaluate(()=>{ const code=deckCode('絵柄',state.players[0].decklist), r=parseDeckCode(code);

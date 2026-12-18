@@ -621,13 +621,20 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await ans(0);
   ok((await log()).includes('自分 11000'),'HD01-012: 「当たる」→ 6000＋ブースト 2000＋3000 ＝ 11000');
 
-  // HB01-014 ヒナタを導く七尾: 左辺のブーストが刷りによって違う（通常は +2000 ①、DR は印字なし）。
-  // どちらで遊ぶかは未確定なので、黙って使えないことにせず、判定できないと伝える
+  // HB01-014 ヒナタを導く七尾: 左辺のブーストが刷りによって違う（UC は +2000 ①、DR は印字なし）。
+  // デッキに入れた絵柄の刷りの印字で遊ぶ（2026-12-18 依頼者の判断。rules_guess.md A-27）。UC の絵柄（art なし）はブーストに使える
   await setup({hand:['HB01-014','HD01-001'], line:[['HB01-001']], ena:[R()], heart:H5},{line:[['HD01-001']], heart:H5});
   await battle();
-  ok((await q()).includes('ヒナタを導く七尾') && (await q()).includes('判定できません'),'HB01-014: 左辺が未確定の手札は、ブーストに使えるか判定できないと伝える');
-  const bo=await opts();
-  ok(bo.some(t=>t.includes('「レオまる」をブーストで使う')) && !bo.some(t=>t.includes('「ヒナタを導く七尾」をブーストで使う')),'HB01-014: 判定できないので、選択肢には出さない（レオまるは出る）');
+  ok(!(await q()).includes('判定できません'),'HB01-014: UC の絵柄なら左辺は印字どおり（判定できないとは言わない）');
+  let bo=await opts();
+  ok(bo.some(t=>t.includes('「ヒナタを導く七尾」をブーストで使う')) && bo.some(t=>t.includes('「レオまる」をブーストで使う')),'HB01-014: UC の絵柄は、ブーストの選択肢に出る');
+  await choose('パス');
+  // DR の絵柄（art=1）は左辺の印字がないので、ブーストに使えない
+  await setup({hand:['HB01-014','HD01-001'], line:[['HB01-001']], ena:[R()], heart:H5},{line:[['HD01-001']], heart:H5});
+  await p.evaluate(()=>{ state.players[0].hand.find(c=>c.key==='HB01-014').art=1; render(); });
+  await battle();
+  bo=await opts();
+  ok(!(await q()).includes('判定できません') && !bo.some(t=>t.includes('「ヒナタを導く七尾」をブーストで使う')) && bo.some(t=>t.includes('「レオまる」をブーストで使う')),'HB01-014: DR の絵柄は左辺なしなので、ブーストの選択肢に出ない（レオまるは出る）');
   await choose('パス');
 
   // HB01-066 首領デカケゲン: 負けたとき、バリアで減らす分のダメージを相手に与える（トドメは刺せない）

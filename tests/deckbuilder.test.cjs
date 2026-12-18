@@ -158,7 +158,8 @@ async function run(label, viewport, touch){
   ok(await p.evaluate(()=>document.getElementById('sheetwrap').classList.contains('on')),'画像をタップすると詳細が開く');
   const det=await p.textContent('#sheet');
   ok(det.includes('正義合身 義郎坊')&&det.includes('2つ目のワザ')&&det.includes('ダブルダメージ'),'印字の全文が出る');
-  ok(det.includes('相手のデッキに入れる枚数（いま 0 枚）'),'いま組んでいるデッキ（相手）に入れる枚数が出る');
+  // 正義合身 義郎坊(HB01-099) は DR の絵柄がある（2026-12-18）ので、枚数は「この絵柄」の分
+  ok(det.includes('相手のデッキに入れる枚数（この絵柄）（いま 0 枚）'),'いま組んでいるデッキ（相手）に入れる枚数が出る');
   await p.click('#sheet button[data-dk="+"]'); await wait(80);
   ok((await S()).players[1].decklist['HB01-097']===1,'詳細の＋でも入れられる');
   ok(await p.evaluate(()=>document.getElementById('sheetwrap').classList.contains('on')&&document.querySelector('#sheet .dkn').textContent==='1'),'詳細は開いたまま、枚数が1になる');

@@ -85,13 +85,18 @@ async function run(label, viewport, touch){
   ok(await p.evaluate(()=>state.players[0].hand.find(c=>c.key==='HB01-097').note)==='+3000','メモが保存される');
   ok(await p.evaluate(()=>{const uid=state.players[0].hand.find(c=>c.key==='HB01-097').uid; const e=document.querySelector('#side-0 .z-hand .card[data-cid="'+uid+'"]'); return e&&e.querySelector('.cnote')&&e.querySelector('.cnote').textContent==='+3000';}),'メモがカード上に出る');
   // unknown 表示
-  // 2026-11-19: 合術 うつし身の撃 の番号が確定したので、刷りによってフレーバーが違う しなずいさま(HB01-034) で確かめる
-  // （どちらの刷りの印字で遊ぶのかが未確定なので、カード本体のフレーバーは unknown）
+  // 能力欄・フレーバーが読めていない かぶきり小僧（スタートデッキの告知画像の1枚）で確かめる。
   // このデッキには入っていないカードなので、HD01-017 と同じやり方で手札に1枚足して見る
+  const kUid=await p.evaluate(()=>{ const P=state.players[0]; const c={uid:'A-96',owner:0,key:'UNKNOWN-sd03-b',up:true,turned:false,note:''}; P.hand.push(c); render(); return c.uid; });
+  await openFor(kUid);
+  const det1=await p.evaluate(()=>document.querySelector('#sheet .cdetail').innerHTML);
+  ok(det1.includes('class="fl unk">フレーバー unknown')&&det1.includes('class="ab unk">能力欄 unknown')&&det1.includes('コスト <b>3</b>'),'読めない項目は unknown と明示され、読めた値は出る');
+  await closeS();
+  // 刷りによってフレーバーが違う しなずいさま(HB01-034) は、その絵柄の刷りの文を出す（2026-12-18 依頼者の判断。rules_guess.md A-27）
   const uUid=await p.evaluate(()=>{ const P=state.players[0]; const c={uid:'A-97',owner:0,key:'HB01-034',up:true,turned:false,note:''}; P.hand.push(c); render(); return c.uid; });
   await openFor(uUid);
   const det2=await p.evaluate(()=>document.querySelector('#sheet .cdetail').innerHTML);
-  ok(det2.includes('class="fl unk">フレーバー unknown')&&det2.includes('コストは1大きくなる'),'読めない項目は unknown と明示され、読めた文は出る');
+  ok(det2.includes('かつて人々は熱狂')&&det2.includes('この絵柄の刷りの印字')&&!det2.includes('フレーバー unknown')&&det2.includes('コストは1大きくなる'),'刷りによって違うフレーバーは、その絵柄（C）の刷りの文を出す');
   await closeS();
   await p.evaluate(()=>{ const P=state.players[0]; P.hand=P.hand.filter(c=>c.uid!=='A-97'); render(); });
   // 未確定カードの詳細
