@@ -390,6 +390,11 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await ans(0);
   s=await S();
   ok(s.players[1].line[0].length===0 && s.players[1].grave.some(c=>c.key==='HD01-001') && (await log()).includes('相手の第1ライン'),'HB01-065: 正面（相手の同じ番号のライン）が破壊され相手の墓地へ');
+  // DR の絵柄（注記が「負けたとき」）も同じ処理（2026-12-18 依頼者の判断。rules_guess.md A-28）
+  await setup({line:[['HB01-065']]},{line:[['HD01-001']]});
+  await p.evaluate(()=>{ state.players[0].line[0][0].art=1; render(); });
+  await tap(await top(0,0)); await fxbtn('バトルに勝ったとき'); await ans(0);
+  ok((await S()).players[1].line[0].length===0,'HB01-065: DR の絵柄でも、同じく正面のホロビトを破壊する');
   await setup({line:[[],['HB01-065']]},{line:[['HD01-001']]});
   await tap(await top(0,1)); await fxbtn('バトルに勝ったとき'); await ans(0);
   ok((await S()).players[1].line[0].length===1,'HB01-065: 第2ラインにいて、相手の第2ラインが空なら何もしない（第1ラインは正面ではない）');
