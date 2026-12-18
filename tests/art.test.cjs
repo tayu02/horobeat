@@ -98,10 +98,18 @@ async function run(label, viewport, touch){
   ok(d.detUc.includes('+2000') && d.detUc.includes('この絵柄の刷りの印字') && !d.detUc.includes('unknown'),'UC の絵柄の詳細: 左辺 +2000 と「この絵柄の刷りの印字」（unknown は出ない）');
   ok(d.detDr.includes('左辺 なし') && d.detDr.includes('フレーバーの印字なし') && !d.detDr.includes('左辺 <b>+2000'),'DR の絵柄の詳細: 「左辺 なし」「フレーバーの印字なし」');
   ok(d.flUc==='案ずるな' && d.flDr===null && d.fl2==='小さき身' && d.fl2b==='unknown' && d.fl2alias==='小さき身','フレーバーも、その絵柄の刷りの文 '+JSON.stringify([d.flUc,d.flDr,d.fl2,d.fl2b]));
-  // 首領ゴクドウ(HB01-065): 注記の「敗北時」（SR）と「負けたとき」（DR）は同じ意味（rules_guess.md A-28）。どちらの絵柄でも SR の文の処理
+  // 霊炎合身 不死火翔(HB01-065): 注記の「敗北時」（SR）と「負けたとき」（DR）は同じ意味（rules_guess.md A-28）。どちらの絵柄でも SR の文の処理
   ok(await p.evaluate(()=>{ const a=cardDef({uid:'G1',owner:0,key:'HB01-065',up:true}), b=cardDef({uid:'G2',owner:0,key:'HB01-065',art:1,up:true});
     return a===b && b.abilities===CARDS['HB01-065'].abilities && b.abilities[1].includes('（バリアや敗北時の効果は発動しない）') && /HB01-065~1\.webp/.test(imgOf({key:'HB01-065',art:1})); }),
     'HB01-065: DR の絵柄でも、能力欄は同じ処理（注記の文の違いは同じ意味として扱う）');
+  // 雷迅合身 レオジン(HB01-033): SR・DR・SEC 2種の4つの絵柄（2026-12-18 に SEC 2種の画像を受領）
+  d=await p.evaluate(()=>{ openCatalogSheet('HB01-033');
+    return new Promise(r=>setTimeout(()=>{ const n=document.querySelectorAll('#artcar .cimgwrap').length; artSelect('HB01-033~3');
+      r({ arts:artsOf('HB01-033').join(), n, lbl:document.querySelector('.artlbl').textContent, l2:printingLabel('HB01-033~2'),
+          img:/HB01-033~3\.webp/.test(imgOf({key:'HB01-033',art:3})) }); },500)); });
+  ok(d.arts==='HB01-033,HB01-033~1,HB01-033~2,HB01-033~3' && d.n===4 && d.lbl.includes('絵柄 4／4') && d.lbl.includes('SEC・縦札・Illus:Akira Amano') && d.l2.startsWith('SEC・通常') && d.img,
+    'HB01-033: 絵柄が4つ並び、SEC の2種（通常・縦札）も選べる '+JSON.stringify(d));
+  await p.evaluate(()=>closeSheet());
   d=await p.evaluate(()=>{ const hb=CARD_LIST.find(c=>c.key==='HB01-014'); openCatalogSheet('HB01-014');
     return new Promise(r=>setTimeout(()=>{ const t0=document.querySelector('#sheet .cdetail').innerHTML; artSelect('HB01-014~1');
       r({ t0, t1:document.querySelector('#sheet .cdetail').innerHTML }); },500)); });
