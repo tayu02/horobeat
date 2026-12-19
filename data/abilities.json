@@ -2662,6 +2662,46 @@
       ]
     }
   ],
+  "HB02-063": [
+    {
+      "effects": [
+        {
+          "part": "power_plus_per_under_kind_self",
+          "args": {
+            "n": 3000
+          }
+        },
+        "gains_following_by_kinds"
+      ],
+      "sub": [
+        {
+          "tier": {
+            "part": "tier_kinds_at_least",
+            "args": {
+              "n": 2
+            }
+          },
+          "effects": [
+            "immune_opp_leave_line"
+          ]
+        },
+        {
+          "tier": {
+            "part": "tier_kinds_at_least",
+            "args": {
+              "n": 4
+            }
+          },
+          "keyword": "triple_damage",
+          "bare": true,
+          "note": {
+            "part": "note_triple_damage_holder",
+            "sep": "\n"
+          }
+        }
+      ]
+    }
+  ],
   "HB02-087": [
     {
       "trigger": {

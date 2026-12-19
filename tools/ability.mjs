@@ -61,10 +61,18 @@ export function render(ab, parts = loadParts()) {
     if (!p) throw new Error(`部品 ${r.part} が辞書にない`);
     return { p, args: r.args || {} };
   };
+  // tier: 「・」の文の頭に「：」で置かれる段階（舞飛合身 イロハジャン HB02-063「2種類以上：」）
+  if (ab.tier) {
+    const { p, args } = P(ab.tier);
+    const { tier, ...rest } = ab;
+    return `${fill(p.text, args)}：${render(rest, parts)}`;
+  }
   if (ab.keyword) {
     const { p, args } = P(ab.keyword);
     // bare: 説明（ ）を省いて名前だけが印字されたキーワード（大会配布の 雷雷双重 レオジン PR-056〜058）
     let s = ab.bare ? fill(p.text, args) : `${fill(p.text, args)}（${fill(p.reminder, args)}）`;
+    // 名前だけのキーワードのあとに、改行して（ ）の注記が続く形（HB02-063「トリプルダメージ\n（トリプルダメージを持つ…）」）
+    if (ab.note) s += (ref(ab.note).sep || "") + P(ab.note).p.text;
     for (const x of ab.sub || []) s += "\n・" + render(x, parts);
     return s;
   }
@@ -165,6 +173,7 @@ export function sameShape(a, b, parts = loadParts()) {
   const seq = (ab, out = []) => {
     const r = (tag, x) => { if (x) { const q = ref(x); out.push([`${tag}:${q.part}:${q.then || ""}:${q.sep || ""}:${q.conj || ""}:${q.lead || ""}`, q.args || {}]);
       (q.if || []).forEach(c => r("if", c)); } };
+    r("tier", ab.tier);
     r("kw", ab.keyword);
     if (ab.trigger) { r("subj", ab.trigger.subject); out.push(["particle:" + (ab.trigger.particle || "が"), {}]); r("ev", ab.trigger.event); }
     (ab.conditions || []).forEach(c => r("cond", c));
@@ -319,6 +328,11 @@ export function parse(text, parts = loadParts()) {
       if (p.reminder) {
         const rb = tryAt(text, pos, [{ tpl: p.text }]);
         if (rb && rb.end === text.length) yield { ab: { keyword: mkref(id, rb.args[0]), bare: true }, end: rb.end, cost: freeLen(rb.args[0]) + 1 };
+        if (rb && rb.end < text.length)
+          for (const sep of ["", "\n"])
+            for (const [nid, np] of byRole("補足"))
+              if (text.slice(rb.end) === sep + np.text)
+                yield { ab: { keyword: mkref(id, rb.args[0]), bare: true, note: sep ? { part: nid, sep } : nid }, end: text.length, cost: freeLen(rb.args[0]) + 1 };
       }
       const r = tryAt(text, pos, [{ tpl: p.text }, { lit: "（" }, { tpl: p.reminder }, { lit: "）" }]);
       if (!r) continue;
@@ -335,10 +349,23 @@ export function parse(text, parts = loadParts()) {
   // 「・」で始まる文の並び。最後の文は印字の終わりまで届くこと
   function* subs(pos) {
     note(pos, "キーワードに続く文");
-    for (const x of sentence(pos)) {
+    for (const x of subItem(pos)) {
       if (x.end === text.length) yield { list: [x.ab], end: x.end, cost: x.cost };
       else if (text.startsWith("\n・", x.end))
         for (const y of subs(x.end + 2)) yield { list: [x.ab, ...y.list], end: y.end, cost: x.cost + y.cost };
+    }
+  }
+
+  // 「・」の文1つ分。頭に「{段階}：」が付く形もある。段階のあとはキーワードだけの文も置ける（HB02-063「4種類以上：トリプルダメージ」）
+  function* subItem(pos) {
+    yield* sentence(pos);
+    for (const [tid, tp] of byRole("段階")) {
+      const r = tryAt(text, pos, [{ tpl: tp.text }, { lit: "：" }]);
+      if (!r) continue;
+      note(r.end, "段階に続く文");
+      const t = mkref(tid, r.args[0]);
+      for (const gen of [sentence(r.end), keyword(r.end)])
+        for (const x of gen) yield { ...x, ab: { tier: t, ...x.ab }, cost: x.cost + freeLen(r.args[0]) };
     }
   }
 
@@ -398,7 +425,7 @@ export function buildAll(cards = JSON.parse(readFileSync(CARDS_PATH, "utf8")).ca
   const mark = r => { if (r) used.add(ref(r).part); };
   const walk = ab => {
     if (!ab) return;
-    mark(ab.keyword); mark(ab.note);
+    mark(ab.keyword); mark(ab.note); mark(ab.tier);
     if (ab.trigger) { mark(ab.trigger.subject); mark(ab.trigger.event); }
     (ab.conditions || []).forEach(mark);
     (ab.effects || []).forEach(e => { mark(e); mark(ref(e).lead); (ref(e).if || []).forEach(mark); });
@@ -428,7 +455,7 @@ function usage(abilities) {
   };
   const walk = (ab, key) => {
     if (!ab) return;
-    add(ab.keyword, key); add(ab.note, key);
+    add(ab.keyword, key); add(ab.note, key); add(ab.tier, key);
     if (ab.trigger) { add(ab.trigger.subject, key); add(ab.trigger.event, key); }
     (ab.conditions || []).forEach(r => add(r, key));
     (ab.effects || []).forEach(r => { add(r, key); add(ref(r).lead, key); (ref(r).if || []).forEach(c => add(c, key)); });

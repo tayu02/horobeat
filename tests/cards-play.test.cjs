@@ -1839,6 +1839,46 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok((await S()).players[0].hand.some(c=>c.key==='HB01-076'),'HB02-095: 選んだワザを手札に戻す');
   await close();
 
+  // ===== 2026-12-19 受領: 舞飛合身 イロハジャン（HB02-063）=====
+  // このホロビトの下にあるカード1種類につき、パワーを+3000し、その種類に応じて以下の効果を得る。
+  // ・2種類以上：このホロビトは相手の「バトルラインを離れる効果」を受けない。・4種類以上：トリプルダメージ
+  // 種類は名前で数える／相手の効果で動かすものすべて／選ぶ形では選べない（依頼者の判断 2026-12-19。rules_guess.md A-30）
+  await setup({line:[['HB02-063']]});
+  ok(!(await badges(0,0)).includes('パワー+') && !(await badges(0,0)).includes('離れる効果') && !(await badges(0,0)).includes('トリプル'),'HB02-063: 下にカードがなければ、パワーも段階の効果も付かない');
+  await setup({line:[['HB01-001','HB01-001','HB02-063']]});
+  ok((await badges(0,0)).includes('パワー+3000（下 1 種類）') && !(await badges(0,0)).includes('離れる効果'),'HB02-063: 同じ名前のカード2枚は1種類（+3000。2種類以上の効果はない）');
+  await setup({line:[['HB01-001','HD01-001','HB02-063']]});
+  ok((await badges(0,0)).includes('パワー+6000（下 2 種類）') && (await badges(0,0)).includes('相手の「離れる効果」を受けない') && !(await badges(0,0)).includes('トリプル'),
+     'HB02-063: 下に2種類 → +6000 と「相手の『離れる効果』を受けない」。トリプルダメージはまだない');
+  await setup({line:[['HB01-001',{k:'HD01-001',up:false},'HB02-063']]});
+  ok((await badges(0,0)).includes('パワー+3000（下 1 種類＋名前の分からないカード 1 枚）?') && (await badges(0,0)).includes('離れる効果」を受けない?'),
+     'HB02-063: 名前の分からないカードが下にあると、種類の数が決まらないので「?」の印（0 等で埋めない）');
+  // 4種類: +12000 でパワー 15000、勝つと3ダメージ
+  await setup({line:[['HB01-001','HD01-001','HD02-003','HD01-005','HB02-063']], heart:H5},{line:[['HD01-001']], heart:H5});
+  ok((await badges(0,0)).includes('パワー+12000（下 4 種類）') && (await badges(0,0)).includes('トリプルダメージ'),'HB02-063: 下に4種類 → +12000 と「トリプルダメージ」の印');
+  await battle();
+  let L63=await log();
+  ok(L63.includes('自分 15000') && L63.includes('下のカード 4 種類') && L63.includes('受けるダメージ：3') && L63.includes('トリプルダメージ 3'),'HB02-063: バトルではパワー 15000（印字 3000 + 4種類×3000）、勝つと相手プレイヤーに3ダメージ');
+  await close();
+  // 相手の 霊炎合身 不死火翔(HB01-065) の「正面のホロビトを破壊する」
+  await setup({line:[['HB01-065']]},{line:[['HB01-001','HD01-001','HB02-063']]});
+  await tap(await top(0,0)); await fxbtn('バトルに勝ったとき'); await ans(0);
+  s=await S();
+  ok(s.players[1].line[0].length===3 && s.players[1].grave.length===0 && (await log()).includes('「バトルラインを離れる効果」を受けない'),'HB02-063: 2種類以上なら、相手の HB01-065 の「正面のホロビトを破壊する」を受けない');
+  await setup({line:[['HB01-065']]},{line:[['HB01-001','HB02-063']]});
+  await tap(await top(0,0)); await fxbtn('バトルに勝ったとき'); await ans(0);
+  ok((await S()).players[1].line[0].length===0,'HB02-063: 1種類なら、相手の HB01-065 で破壊される');
+  // 相手の 夕陽にほえろ 九郎坊(HB02-090) の「このカードと正面のホロビトの一番上のカードを持ち主の手札に戻す」: 九郎坊だけ戻る
+  await setup({line:[['HB02-090']], heart:H5},{line:[['HB01-001','HD01-001','HB02-063']], heart:H5});
+  await battle();
+  s=await S();
+  ok(s.players[0].hand.some(c=>c.key==='HB02-090') && !s.players[1].hand.length && s.players[1].line[0].length===3 && s.players[1].line[0][2].key==='HB02-063',
+     'HB02-063: 2種類以上なら、相手の HB02-090 で手札に戻らない（九郎坊自身は戻る）');
+  await close();
+  // 受けないのは「相手の」効果だけ。自分（HB02-063 と同じプレイヤー）の効果は受ける
+  await setup({line:[['HB01-001','HD01-001','HB02-063']]},{line:[['HB01-065']]});
+  ok(await p.evaluate(()=>{ const c=state.players[0].line[0][2]; return leaveImmuneSt(c,1)==='on' && leaveImmuneSt(c,0)==='off'; }),'HB02-063: 受けないのは相手（もう一方のプレイヤー）の効果だけ');
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();
