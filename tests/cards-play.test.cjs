@@ -1879,6 +1879,37 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await setup({line:[['HB01-001','HD01-001','HB02-063']]},{line:[['HB01-065']]});
   ok(await p.evaluate(()=>{ const c=state.players[0].line[0][2]; return leaveImmuneSt(c,1)==='on' && leaveImmuneSt(c,0)==='off'; }),'HB02-063: 受けないのは相手（もう一方のプレイヤー）の効果だけ');
 
+  // ===== 2026-12-20 受領: じゃんぷぅ（HB02-037）・合術 ブーメランジャン（HB02-062）=====
+  // HB02-037: ラインに出ているなら、コストは1小さくなる／《じゃんぷぅ》以外にオーバービートされたとき、カードを1枚引く
+  await setup({line:[['HB02-037']]});
+  ok((await badges(0,0)).includes('コスト-1'),'HB02-037: ラインに出ている → コスト-1 の印');
+  await setup({hand:['HD02-003'], line:[['HB02-037']]});
+  await moveTo(await inZone(0,'hand','HD02-003'),'line',0);
+  s=await S();
+  ok(s.players[0].line[0].length===2 && s.players[0].line[0][1].key==='HD02-003' && s.players[0].hand.length===1,'HB02-037: 名前の違う「つくものジャンボ」にオーバービートされたとき → 1枚引く');
+  await setup({hand:['HB02-037'], line:[['HB02-037']]});
+  await moveTo(await inZone(0,'hand','HB02-037'),'line',0);
+  s=await S();
+  ok(s.players[0].line[0].length===2 && s.players[0].line[0][1].key==='HB02-037' && s.players[0].hand.length===0,'HB02-037: 同じ名前の《じゃんぷぅ》にオーバービートされたとき（重なったことを確かめて）は引かない');
+  // HB02-062: 共鳴：ユルフワ。使ったとき、このホロビト（使ったホロビト）を回復し、下のカード1種類につき1枚引く。その後、このカードをこのホロビトの一番下に置く
+  await setup({hand:['HB02-062'], line:[['HD01-001','HD02-001','HD01-001','HD02-003']], ena:['HD02-001','HD02-001'], heart:H5},{line:[['HB01-061']], heart:H5});
+  await battle();
+  await choose('ブーメランジャン');
+  s=await S();
+  let L62=await log();
+  ok(!(await q()).includes('種族') && L62.includes('下にあるカードは 2 種類') && s.players[0].hand.length===2,
+     'HB02-062: 共鳴（つくものジャンボはユルフワ・クラブ）を満たし、下のカード（レオまる2枚・しなずいさま）を同名1種類で 2 種類と数えて 2 枚引く');
+  ok(L62.includes('つくものジャンボ はダウンしていないので、回復しても変わらない'),'HB02-062: 使ったホロビトを回復する（ダウンしていなくても回復したとみなす）');
+  ok(s.players[0].line[0].length===5 && s.players[0].line[0][0].key==='HB02-062' && !s.players[0].waza.length,'HB02-062: ワザのカードを、使ったホロビトの束の一番下に置く（ワザゾーンには残らない）');
+  ok(/パワー：自分 4000（[^）]*束の下に置いたので足さない/.test(L62),'HB02-062: 束の下に置いたワザのパワーは足さない（ワザゾーンを離れたので。パワーは印字の 4000 のまま）');
+  await close();
+  await setup({hand:['HB02-062'], line:[['HD02-001','HD01-001']], ena:['HD02-001','HD02-001'], heart:H5},{line:[['HB01-061']], heart:H5});
+  await battle();
+  await choose('ブーメランジャン');
+  s=await S();
+  ok(s.players[0].hand.length===0 && s.players[0].line[0].length===2,'HB02-062: 使ったホロビトがユルフワでない（レオまる）なら共鳴を満たさず、引かず、束の下にも置かない');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();

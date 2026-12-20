@@ -108,8 +108,10 @@ export function render(ab, parts = loadParts()) {
     }
     if (last || ref(e).then === "。") s += fill(p.text, args) + "。";
     else {
-      if (!p.ren) throw new Error(`部品 ${ref(e).part} に「し」「び」で続ける形（ren）がない`);
-      s += fill(p.ren, args) + "、";
+      // alt: 同じ部品の、もう一つの続け方（ren_alt）。「回復させ、」と「回復し、」（HB02-062）
+      const ren = ref(e).alt ? p.ren_alt : p.ren;
+      if (!ren) throw new Error(`部品 ${ref(e).part} に「し」「び」で続ける形（${ref(e).alt ? "ren_alt" : "ren"}）がない`);
+      s += fill(ren, args) + "、";
     }
   });
   if (ab.note) {
@@ -171,7 +173,7 @@ export function sameShape(a, b, parts = loadParts()) {
   if (!pa.ok || !pb.ok) return false;
   // 能力を、文中に現れる順の [骨組みの記号, 引数] の列にする
   const seq = (ab, out = []) => {
-    const r = (tag, x) => { if (x) { const q = ref(x); out.push([`${tag}:${q.part}:${q.then || ""}:${q.sep || ""}:${q.conj || ""}:${q.lead || ""}`, q.args || {}]);
+    const r = (tag, x) => { if (x) { const q = ref(x); out.push([`${tag}:${q.part}:${q.then || ""}:${q.sep || ""}:${q.conj || ""}:${q.lead || ""}:${q.alt ? "alt" : ""}`, q.args || {}]);
       (q.if || []).forEach(c => r("if", c)); } };
     r("tier", ab.tier);
     r("kw", ab.keyword);
@@ -318,6 +320,13 @@ export function parse(text, parts = loadParts()) {
         if (q) {
           note(q.end, "続く効果");
           yield* effects(q.end, [...acc, ent(id, q.args[0], null, ifs, lead)], cost + freeLen(q.args[0]), ifs);
+        }
+      }
+      if (p.ren_alt) {
+        const q = tryAt(text, pos, [{ tpl: p.ren_alt }, { lit: "、" }]);
+        if (q) {
+          note(q.end, "続く効果");
+          yield* effects(q.end, [...acc, ent(id, q.args[0], { alt: true }, ifs, lead)], cost + freeLen(q.args[0]), ifs);
         }
       }
     }

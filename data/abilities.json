@@ -2512,6 +2512,45 @@
       ]
     }
   ],
+  "HB02-037": [
+    {
+      "conditions": [
+        {
+          "part": "on_line",
+          "args": {
+            "subject": "このホロビト"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "part": "cost_smaller",
+          "args": {
+            "n": 1
+          }
+        }
+      ]
+    },
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": {
+          "part": "overbeaten_by_other",
+          "args": {
+            "name": "じゃんぷぅ"
+          }
+        }
+      },
+      "effects": [
+        {
+          "part": "draw",
+          "args": {
+            "n": 1
+          }
+        }
+      ]
+    }
+  ],
   "HB02-054": [
     {
       "keyword": {
@@ -2658,6 +2697,49 @@
           "if": [
             "did_not"
           ]
+        }
+      ]
+    }
+  ],
+  "HB02-062": [
+    {
+      "keyword": {
+        "part": "kyomei",
+        "args": {
+          "tribe": "ユルフワ"
+        }
+      },
+      "sub": [
+        {
+          "trigger": {
+            "subject": "this_waza",
+            "particle": "を",
+            "event": "used"
+          },
+          "effects": [
+            {
+              "part": "recover",
+              "args": {
+                "target": "このホロビト"
+              },
+              "alt": true
+            },
+            {
+              "part": "draw_per_under_kind",
+              "args": {
+                "n": 1
+              },
+              "then": "。"
+            },
+            {
+              "part": "put_this_under_holobito_bottom",
+              "lead": "after_that"
+            }
+          ],
+          "note": {
+            "part": "note_same_name_one_kind",
+            "sep": "\n"
+          }
         }
       ]
     }

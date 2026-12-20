@@ -165,7 +165,8 @@
     "recover": {
       "role": "効果",
       "text": "[{target}を]回復する",
-      "ren": "[{target}を]回復させ"
+      "ren": "[{target}を]回復させ",
+      "ren_alt": "[{target}を]回復し"
     },
     "opponent_discard": {
       "role": "効果",
@@ -780,6 +781,14 @@
     "note_triple_damage_holder": {
       "role": "補足",
       "text": "（トリプルダメージを持つホロビトがバトルに勝ったなら、相手プレイヤーに1ではなく3ダメージを与える）"
+    },
+    "draw_per_under_kind": {
+      "role": "効果",
+      "text": "このホロビトの下にあるカード1種類につき、カードを{n}枚引く"
+    },
+    "put_this_under_holobito_bottom": {
+      "role": "効果",
+      "text": "このカードをこのホロビトの一番下に置く"
     }
   }
 }
