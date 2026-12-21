@@ -311,6 +311,12 @@ async function run(label, viewport, touch, full){
   ok(!s93.battle && s93.players[1].grave.some(c=>c.key==='HB01-085') && !s93.players[1].ena.some(c=>c.key==='HB01-085') && s93.players[1].ena.filter(c=>c.key==='HD01-001').every(c=>!c.turned),
      'AI も「バトルが始まったとき」にエナの青のワザ（魂のまにまに）を使い、バトルのあと墓地へ置く。ほかのエナは使用済みにしない（コストは支払わない）');
   ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'横にはみ出さない');
+  // AI の 闇蜘蛛連合 ヤソ&出雲(HB02-098): 自分の召喚フェイズが始まるとき、他のギャングのホロビト（ダウンしていない骸のガシャ）に1ダメージを与えて1枚引く（2026-12-21）
+  await pickAi('easy');
+  await setup({line:[['HB01-001']]},{line:[['HB02-098'],['HB01-074']], deckN:10},{first:0,phase:0,round:2});
+  await p.click('#btnPhase'); await wait(100);
+  ok(await until(()=>state.players[1].line[1][0] && state.players[1].line[1][0].turned && !state.players[1].line[0][0].turned && state.players[1].deck.length<=8,8000),
+     '（HB02-098）AI が、召喚フェイズの初めに他のギャングのホロビトへ1ダメージを与え、効果とドローステップで2枚引く');
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
 }

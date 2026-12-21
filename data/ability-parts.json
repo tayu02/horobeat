@@ -789,6 +789,22 @@
     "put_this_under_holobito_bottom": {
       "role": "効果",
       "text": "このカードをこのホロビトの一番下に置く"
+    },
+    "own_summon_phase": {
+      "role": "発火条件1",
+      "text": "自分の召喚フェイズ"
+    },
+    "begins": {
+      "role": "発火条件2",
+      "text": "始まる"
+    },
+    "destroyed_by_this_effect": {
+      "role": "効果条件",
+      "text": "この効果でそのホロビトが破壊される"
+    },
+    "instead_of_grave_top_to_ena_used": {
+      "role": "効果",
+      "text": "その一番上のカードを墓地に置くかわりに自分のエナゾーンに使用済みで置く"
     }
   }
 }

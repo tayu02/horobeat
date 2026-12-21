@@ -2948,6 +2948,47 @@
       ]
     }
   ],
+  "HB02-098": [
+    {
+      "trigger": {
+        "subject": "own_summon_phase",
+        "event": "begins"
+      },
+      "effects": [
+        {
+          "part": "select_own",
+          "args": {
+            "what": "他のギャングのホロビト",
+            "n": 1,
+            "unit": "体"
+          }
+        },
+        {
+          "part": "may_damage_selected",
+          "args": {
+            "n": 1
+          },
+          "then": "。"
+        },
+        {
+          "part": "draw",
+          "args": {
+            "n": 1
+          },
+          "then": "。",
+          "if": [
+            "did_so"
+          ]
+        },
+        {
+          "part": "instead_of_grave_top_to_ena_used",
+          "if": [
+            "destroyed_by_this_effect"
+          ]
+        }
+      ]
+    }
+  ],
   "HB02-099": [
     {
       "keyword": "double_overbeat"

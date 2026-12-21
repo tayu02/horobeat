@@ -1910,6 +1910,50 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(s.players[0].hand.length===0 && s.players[0].line[0].length===2,'HB02-062: 使ったホロビトがユルフワでない（レオまる）なら共鳴を満たさず、引かず、束の下にも置かない');
   await close();
 
+  // ===== 2026-12-21 受領: 闇蜘蛛連合 ヤソ&出雲（HB02-098）=====
+  // 自分の召喚フェイズが始まるとき、自分の他のギャングのホロビトを1体選び、1ダメージを与えてもよい。そうしたなら、カードを1枚引く。
+  // この効果でそのホロビトが破壊されるなら、その一番上のカードを墓地に置くかわりに自分のエナゾーンに使用済みで置く。
+  // ドローステップの前に発動する（依頼者の判断 2026-12-21。rules_guess.md A-31）
+  // 相手が先手の召喚フェイズから「フェイズ送り」で、自分の召喚フェイズ（ラウンド2）に入る
+  const toMySummon=async()=>{ await p.evaluate(()=>{ state.first=1; state.phase=0; state.round=2; render(); }); await p.click('#btnPhase'); await wait(300); };
+  await setup({line:[['HB02-098'],['HB01-074'],['HB01-001']]});
+  await toMySummon();
+  pk=await picks(); s=await S();
+  ok(pk.length===1 && pk[0]===s.players[0].line[1][0].uid && s.players[0].hand.length===0,
+     'HB02-098: 自分の召喚フェイズが始まるとき、ドローステップの前に、他のギャングのホロビト（骸のガシャ）だけを候補に出す（自分自身・ギャングでない雷獣 レオは出さない）');
+  await tap(pk[0]); await ans(0);
+  s=await S(); let L98=await log();
+  ok(s.players[0].line[1][0].turned && s.players[0].hand.length===2 && L98.indexOf('カードを1枚引いた') < L98.indexOf('ドローステップで1枚引いた'),
+     'HB02-098: 1ダメージでダウンし、そうしたので1枚引く。そのあとドローステップで1枚引く（合わせて2枚）');
+  await close();
+  // ダウンしているホロビトに与える → 破壊。一番上のカードは墓地のかわりにエナゾーンへ使用済みで。下のカードは墓地へ
+  await setup({line:[['HB02-098'],['HB01-001',{k:'HB01-074',turned:true}]]});
+  await toMySummon();
+  pk=await picks(); await tap(pk[0]); await ans(0);
+  s=await S();
+  ok(!s.players[0].line[1].length && s.players[0].ena.some(c=>c.key==='HB01-074' && c.turned && c.up) && s.players[0].grave.some(c=>c.key==='HB01-001') && !s.players[0].grave.some(c=>c.key==='HB01-074'),
+     'HB02-098: この効果で破壊されたら、一番上のカード（骸のガシャ）は墓地のかわりに自分のエナゾーンに使用済みで置き、下の雷獣 レオは墓地へ');
+  ok(s.players[0].hand.length===2,'HB02-098: 破壊されても「そうしたなら」の1枚は引く（そのあとドローステップで1枚）');
+  await close();
+  // 与えない → 引かない
+  await setup({line:[['HB02-098'],['HB01-074']]});
+  await toMySummon();
+  pk=await picks(); await tap(pk[0]); await ans(1);
+  s=await S();
+  ok(!s.players[0].line[1][0].turned && s.players[0].hand.length===1,'HB02-098: 与えなければ引かない（ドローステップの1枚だけ）');
+  await close();
+  // 他のギャングのホロビトがいなければ何もせず、ドローステップへ
+  await setup({line:[['HB02-098'],['HB01-001']]});
+  await toMySummon();
+  s=await S();
+  ok((await picks()).length===0 && s.players[0].hand.length===1 && (await log()).includes('ギャング'),'HB02-098: 他のギャングのホロビトがいなければ選べず、ドローステップで1枚引くだけ');
+  await close();
+  // 相手の召喚フェイズが始まるときは発動しない
+  await setup({line:[['HB02-098'],['HB01-074']]});
+  await p.evaluate(()=>{ state.first=0; state.phase=0; state.round=2; render(); }); await p.click('#btnPhase'); await wait(300);
+  ok((await picks()).length===0 && !(await S()).players[0].line[1][0].turned,'HB02-098: 相手の召喚フェイズが始まるときは発動しない');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();
