@@ -2462,6 +2462,38 @@
       ]
     }
   ],
+  "HB02-031": [
+    {
+      "keyword": {
+        "part": "ena_yomi",
+        "args": {
+          "n": 7,
+          "color": "赤",
+          "subject": "このホロビト"
+        }
+      },
+      "sub": [
+        {
+          "trigger": {
+            "subject": "this_holobito_battle",
+            "event": "ended"
+          },
+          "effects": [
+            {
+              "part": "damage_to_opponent",
+              "args": {
+                "n": 1
+              }
+            }
+          ],
+          "note": {
+            "part": "note_can_finish",
+            "sep": "\n"
+          }
+        }
+      ]
+    }
+  ],
   "HB02-032": [
     {
       "effects": [

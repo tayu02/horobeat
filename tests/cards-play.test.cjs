@@ -1954,6 +1954,32 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok((await picks()).length===0 && !(await S()).players[0].line[1][0].turned,'HB02-098: 相手の召喚フェイズが始まるときは発動しない');
   await close();
 
+  // ===== HB02-031 滅獣 雷爪レオ（2026-12-22 受領）=====
+  // エナ詠み⑦（赤）: このホロビトのバトルが終わったとき、相手プレイヤーに1ダメージを与える（トドメもさせる）
+  const R7=()=>[R(),R(),R(),R(),R(),R(),R()];
+  // 負けてもダウンしてラインに残れば、バトルが終わったときに発動する。相手のハートが0枚ならトドメ
+  await setup({line:[['HB02-031']], ena:R7(), heart:H5},{line:[['HB02-026']], heart:[]});
+  ok((await badges(0,0)).includes('エナ詠み'),'HB02-031: 赤のエナが7枚 → エナ詠みの印');
+  await battle();
+  s=await S();
+  ok(s.players[0].line[0].length===1 && s.players[0].line[0][0].turned,'HB02-031: パワー9000に負けてダウンし、ラインに残る');
+  ok(s.winner===0,'HB02-031: バトルが終わったとき、ハートが0枚の相手に1ダメージを与えてトドメ（トドメもさせる）');
+  // 相手のハートが残っていれば、ハートに1ダメージ（トドメにならない）
+  await setup({line:[['HB02-031']], ena:R7(), heart:H5},{line:[['HB02-026']], heart:[{k:'HD01-001',up:false}]});
+  await battle();
+  s=await S();
+  ok(s.winner===undefined && s.players[1].heart.length===1 && s.players[1].heart[0].turned,'HB02-031: 相手のハートが残っていれば、一番上のハートがダウンするだけ（トドメにならない）');
+  // 赤のエナが6枚なら発動しない
+  await setup({line:[['HB02-031']], ena:R7().slice(1), heart:H5},{line:[['HB02-026']], heart:[]});
+  ok(!(await badges(0,0)).includes('エナ詠み'),'HB02-031: 赤のエナが6枚 → エナ詠みの印は出ない');
+  await battle();
+  ok((await S()).winner===undefined,'HB02-031: 赤のエナが6枚なら、バトルが終わってもダメージを与えない');
+  // ダウン中に負けて破壊されたら、ラインにいないので発動しない（総合ルール 6.3.2.12）
+  await setup({line:[[{k:'HB02-031',turned:true}]], ena:R7(), heart:H5},{line:[['HB02-026']], heart:[]});
+  await battle();
+  s=await S();
+  ok(s.players[0].grave.some(c=>c.key==='HB02-031') && s.winner===undefined,'HB02-031: ダウン中に負けて破壊されたら、バトルが終わったときにラインにいないので発動しない');
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();
