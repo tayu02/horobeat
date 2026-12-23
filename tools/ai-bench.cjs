@@ -6,6 +6,7 @@
 //   AI_WA='{"plan":0}' npm run ai:bench -- 800 normal normal
 //                                       … A の側だけ「ふつう」の重みを変えて、ふつうどうしで比べる（AI_WB は B の側、AI_W は両方）
 //   AI_WORKERS=4                        … 同時に動かすブラウザの数（既定 3）
+//   AI_DECKS=P01-BLUE,P01-BLUE          … 使うデッキ2つ（既定 HB-SD01,HB-SD02）。スタートデッキか、登録済みのデッキ（data/preset-decks.json）の ID
 //
 // 公平にするため、A と B の「どちらの側か」「どちらのスタートデッキか」「どちらが先手か」を順に入れ替える（8通り）。
 // ルールが未確定でシミュレーターが人に聞くこと（「手札に戻す」の行き先 など）は、この測定の中だけ、いつも最初の選択肢で答える
@@ -22,7 +23,7 @@ const URL = "file://" + path.join(ROOT, "simulator.html");
 const PINNED = ["/opt/pw-browsers/chromium-1194/chrome-linux/chrome", "/opt/pw-browsers/chromium"].find(f => fs.existsSync(f));
 
 // ページの中で、渡された番号の局をすべて行う
-async function pageGames(idx, A, B, WA, WB){
+async function pageGames(idx, A, B, WA, WB, DK){
   render = function(){ aiKick(); };        // 速くするため、画面の描き直しをやめ、AI を進めるところだけ残す
   REC_ON = false;                          // 対戦の記録も取らない
   fxShowLog = function(){};
@@ -34,11 +35,17 @@ async function pageGames(idx, A, B, WA, WB){
   };
   AI_DELAY = 0;
   var tick = function(){ return new Promise(function(r){ setTimeout(r, 0); }); };
-  var decks = ["HB-SD01", "HB-SD02"];
+  var decks = DK || ["HB-SD01", "HB-SD02"];
+  // スタートデッキか、登録済みのデッキ（第一弾のデッキ）を、その陣地のデッキにして組み直す
+  var loadDeck = function(pi, id){
+    var D = starterById(id) || presetById(id); if (!D) throw new Error("デッキ " + id + " がない");
+    var dl = {}; D.cards.forEach(function(c){ dl[c.key] = c.count; });
+    state.players[pi].decklist = dl; rebuildPlayer(pi);
+  };
   async function game(lv, ws, dk, first){
     aiEpoch++; aiForce = lv; aiWSide = ws; aiMemo = {}; aiPaused = false; aiBusy = false; if (aiTimer){ clearTimeout(aiTimer); aiTimer = null; }
     undoStack = []; picking = null; fxAsk = null; closeSheet(); fxLines = [];
-    state = newState(); loadStarter(0, dk[0]); loadStarter(1, dk[1]);
+    state = newState(); loadDeck(0, dk[0]); loadDeck(1, dk[1]);
     prepDeal(first); render();
     var still = 0, last = "";
     for (var step = 0; step < 200000; step++){
@@ -71,7 +78,7 @@ async function pageGames(idx, A, B, WA, WB){
 }
 
 // N 局を workers 個のブラウザに分けて行う。返すのは { winsA, winsB, other, rate, lo, hi, games, sec, errs }
-async function bench({ N = 400, A = "normal", B = "easy", W = null, WA = null, WB = null, workers = 3 } = {}){
+async function bench({ N = 400, A = "normal", B = "easy", W = null, WA = null, WB = null, workers = 3, decks = null } = {}){
   const t0 = Date.now(), errs = [];
   const wa = Object.assign({}, W || {}, WA || {}), wb = Object.assign({}, W || {}, WB || {});
   const parts = Array.from({ length: workers }, (_, k) => Array.from({ length: N }, (_, g) => g).filter(g => g % workers === k));
@@ -82,7 +89,7 @@ async function bench({ N = 400, A = "normal", B = "easy", W = null, WA = null, W
       const page = await browser.newPage();
       page.on("pageerror", e => errs.push(String(e)));
       await page.goto(URL);
-      return await page.evaluate(`(${pageGames.toString()})(${JSON.stringify(idx)}, ${JSON.stringify(A)}, ${JSON.stringify(B)}, ${JSON.stringify(wa)}, ${JSON.stringify(wb)})`);
+      return await page.evaluate(`(${pageGames.toString()})(${JSON.stringify(idx)}, ${JSON.stringify(A)}, ${JSON.stringify(B)}, ${JSON.stringify(wa)}, ${JSON.stringify(wb)}, ${JSON.stringify(decks)})`);
     } finally { await browser.close(); }
   }));
   const games = results.flat().sort((x, y) => x.g - y.g);
@@ -90,13 +97,14 @@ async function bench({ N = 400, A = "normal", B = "easy", W = null, WA = null, W
   // 勝率と 95% の幅（ウィルソン）。決着しなかった局は除いて数える
   const n = winsA + winsB, ph = n ? winsA / n : 0, z = 1.96;
   const den = 1 + z * z / n, mid = (ph + z * z / (2 * n)) / den, half = n ? z * Math.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / den : 0;
-  return { A, B, wa, wb, N, winsA, winsB, other: games.length - n, rate: ph, lo: mid - half, hi: mid + half, games,
+  return { A, B, wa, wb, decks, N, winsA, winsB, other: games.length - n, rate: ph, lo: mid - half, hi: mid + half, games,
            rounds: games.reduce((s, g) => s + g.r, 0) / (games.length || 1), sec: (Date.now() - t0) / 1000, errs };
 }
 function pct(x){ return (x * 100).toFixed(1) + "%"; }
 function report(r){
   const by = f => { const m = {}; r.games.forEach(g => { const k = f(g); m[k] = m[k] || { A:0, B:0, "-":0 }; m[k][g.w]++; }); return m; };
   if (Object.keys(r.wa).length || Object.keys(r.wb).length) console.log("重み: A", JSON.stringify(r.wa), " B", JSON.stringify(r.wb));
+  if (r.decks) console.log("デッキ:", r.decks.join(" / "));
   console.log(`A=${r.A} 対 B=${r.B}  ${r.N} 局（${r.sec.toFixed(0)} 秒）`);
   console.log(`A の勝ち ${r.winsA} / B の勝ち ${r.winsB} / 決着せず ${r.other}  平均 ${r.rounds.toFixed(1)} ラウンド`);
   console.log(`A の勝率 ${pct(r.rate)}（95% の幅 ${pct(r.lo)}〜${pct(r.hi)}）`);
@@ -111,6 +119,7 @@ module.exports = { bench, report, pct };
 if (require.main === module){
   const env = k => process.env[k] ? JSON.parse(process.env[k]) : null;
   bench({ N: parseInt(process.argv[2], 10) || 400, A: process.argv[3] || "normal", B: process.argv[4] || "easy",
-          W: env("AI_W"), WA: env("AI_WA"), WB: env("AI_WB"), workers: parseInt(process.env.AI_WORKERS, 10) || 3 })
+          W: env("AI_W"), WA: env("AI_WA"), WB: env("AI_WB"), workers: parseInt(process.env.AI_WORKERS, 10) || 3,
+          decks: process.env.AI_DECKS ? process.env.AI_DECKS.split(",") : null })
     .then(r => { report(r); if (r.errs.length) process.exitCode = 1; });
 }

@@ -2162,7 +2162,7 @@ var PART_FX = {
       x.sel = null;
       if (!cands.length){ fxLog("自分の墓地にコスト" + a.n + "のワザがないので、選べない"); return next(); }
       var pick = function(uid){ x.sel = [findCard(uid).card]; focusTgt(uid); fxLog(nm(x.sel[0]) + " を選んだ"); next(); };
-      if (isAI(x.pi)) return aiLater(function(){ aiSay(x.pi, "墓地のワザを選ぶ"); pick(cands[0]); });
+      if (isAI(x.pi)) return aiLater(function(){ aiSay(x.pi, "墓地のワザを選ぶ（自分のホロビトに使うと、いちばんパワーが伸びるもの）"); pick(aiPickWaza(x.pi, cands)); });
       startPick(cands, "自分の墓地からコスト" + a.n + "のワザを" + a.m + "枚選んでください",
         pick, function(){ x.sel = null; fxLog("選ばなかった"); next(); }, "選ばない"); } },
   select_waza_in_own_grave_any: { how:"選択", why:"自分の墓地のワザから選ぶ（コストや色の指定はない）。選ばない道もある",
@@ -2171,7 +2171,7 @@ var PART_FX = {
       x.sel = null;
       if (!cands.length){ fxLog("自分の墓地にワザがないので、選べない"); return next(); }
       var pick = function(uid){ x.sel = [findCard(uid).card]; focusTgt(uid); fxLog(nm(x.sel[0]) + " を選んだ"); next(); };
-      if (isAI(x.pi)) return aiLater(function(){ aiSay(x.pi, "墓地のワザを選ぶ"); pick(cands[cands.length - 1]); });
+      if (isAI(x.pi)) return aiLater(function(){ aiSay(x.pi, "墓地のワザを選ぶ（自分のホロビトに使うと、いちばんパワーが伸びるもの）"); pick(aiPickWaza(x.pi, cands.slice().reverse())); });
       startPick(cands, "自分の墓地からワザを" + a.n + "枚選んでください", pick, function(){ x.sel = null; fxLog("選ばなかった"); next(); }, "選ばない"); } },
   select_own_used_ena:     { how:"選択", why:"自分のエナゾーンの使用済み（横向き）のエナから選ぶ。1枚しかなければ聞かずに選ぶ",
     run:function(x, a, next){
@@ -2192,7 +2192,7 @@ var PART_FX = {
       x.sel = null;
       if (!cands.length){ fxLog("自分の墓地にコスト" + a.n + "の" + a.color + "のワザがないので、選べない"); return next(); }
       var pick = function(uid){ x.sel = [findCard(uid).card]; focusTgt(uid); fxLog(nm(x.sel[0]) + " を選んだ"); next(); };
-      if (isAI(x.pi)) return aiLater(function(){ aiSay(x.pi, "墓地のワザを選ぶ"); pick(cands[0]); });
+      if (isAI(x.pi)) return aiLater(function(){ aiSay(x.pi, "墓地のワザを選ぶ（このホロビトに使うと、いちばんパワーが伸びるもの）"); pick(aiPickWaza(x.pi, cands, x.card)); });
       if (isRemote(x.pi)) return olAsk("pick", { what:"墓地", uids:cands, prompt:"あなたのカードの効果：自分の墓地からコスト" + a.n + "の" + a.color + "のワザを" + a.m + "枚選んでください", optional:true }, function(r){
         if (r.cancel || !findCard(r.uid)){ x.sel = null; fxLog("選ばなかった"); return next(); }
         pick(r.uid); });
@@ -5703,11 +5703,12 @@ function aiBestPlay(pi){
 // 重み。draw: カード1枚の値打ち。使わずに残したエナは、エンドフェイズのエナドローで1枚ずつ引けるので（確定。手引書）、
 // エナを1枚使うのはカードを1枚引けなくなるのと同じに見る。plan: バトルフェイズのワザ・ブーストを5つのラインで配分する（0で切る）。
 // fx: カードの効果（引く・捨てさせる・破壊する・回復する・未使用にする）を数える（0で切る）
+// tip: 公式の遊び方の画像（その一・その二。2026-12-22）から足した考え方を使う（0で切る。強さの測定で前後を比べるため）
 // resp: 自分が先手の召喚フェイズで、相手が空いているラインの不戦勝をどれだけに見るか（相手がこのあと出せる）。
 // opp: 1 なら、相手がこのあと空いているラインの前から順にホロビト（パワー oppPow）を出すと見る（出せる数は、相手の手札の枚数と
 // エナの枚数から見積もる。手札の中身は見ない）。mull: 引き直さない条件（コスト2以下のホロビトがこの枚数以上）。
 // chargeMin: 手札がこの枚数以上ならエナチャージする。drawT: 山札がこの枚数以上ならドロートリガーを使う
-var AI_W = { hit:10, kill:1000, down:1, destroy:4, cost:0.5, board:0.5, draw:2, card:2, plan:1, fx:1,
+var AI_W = { hit:10, kill:1000, down:1, destroy:4, cost:0.5, board:0.5, draw:2, card:2, plan:1, fx:1, tip:1,
              resp:0.5, opp:0, oppPow:4000, mull:1, chargeMin:2, drawT:4 };
 var aiWSide = null;   // 強さの測定用: 側ごとに重みを変える（{ 0:{…}, 1:{…} }。画面からは使わない）
 function aiW(p){ return aiWSide && aiWSide[p] || AI_W; }
@@ -5735,9 +5736,10 @@ function aiHoloLoss(c, W){
 }
 // カードの「event したとき」の効果の値打ち（「ふつう」）。引く・捨てさせる・破壊する・手札に戻す・回復する・未使用にする の分だけ数える。
 // 条件は判定できれば使い、判定できなければ半分に見る
-function aiFxVal(c, event, W){
+function aiFxVal(c, event, W, user){
   if (!W.fx || !c || !c.up) return 0;
-  var v = 0, x = ctxOf(c);
+  var v = 0, x = ctxOf(c), isWaza = (cardDef(c) || {}).type === "ワザ";
+  if (user) x.user = user;   // ワザを使うホロビト（共鳴の判定に使う）
   triggersOf(c, event, "").forEach(function(t){
     var ab = t.ab, body = ab.keyword ? (ab.sub && ab.sub[0]) : ab, k = 1;
     if (!body) return;
@@ -5753,9 +5755,93 @@ function aiFxVal(c, event, W){
       else if (e.part === "destroy" || e.part === "return_top_to_hand") v += k * W.destroy;
       else if (e.part === "recover") v += k * W.down;
       else if (e.part === "make_unused") v += k * W.draw;
+      else if (e.part === "this_card_to_hand" && isWaza) v += k * W.card;   // 使ったワザが手札に戻る（行くも・ザ・ループ HB01-095）
     });
   });
   return v;
+}
+// ホロビト c の「event したとき」の効果のうち、条件を満たしていると判定できるものの本体（効果の並び）を返す
+function aiSureFx(c, event){
+  var out = [], x = ctxOf(c);
+  if (!c || !c.up) return out;
+  triggersOf(c, event, "").forEach(function(t){
+    var ab = t.ab, body = ab.keyword ? (ab.sub && ab.sub[0]) : ab; if (!body) return;
+    var conds = (ab.keyword ? [ab.keyword] : []).concat(body.conditions || []);
+    for (var i = 0; i < conds.length; i++){ var r; try { r = condOf(x, conds[i]); } catch (e){ r = null; } if (r !== YES) return; }
+    out.push({ fx:(body.effects || []).map(refOf), note: body.note ? refOf(body.note).part : null });
+  });
+  return out;
+}
+// 「このホロビトのバトルが終わったとき、相手プレイヤーに N ダメージを与える」（滅獣 雷爪レオ HB02-031）。n: ダメージ、fin: トドメを刺せるか
+function aiEndDmg(c){
+  var n = 0, fin = false;
+  aiSureFx(c, "ended").forEach(function(b){
+    b.fx.forEach(function(e){ if (e.part === "damage_to_opponent"){ n += (e.args || {}).n || 1; if (b.note !== "note_no_finish") fin = true; } });
+  });
+  return n ? { n:n, fin:fin } : null;
+}
+// ---- 公式の遊び方の画像「その一 ワザを連打してパワーアップ！」「その二 エナを沢山貯めよう！」（2026-12-22 受領）から足した考え方 ----
+// ワザ・ブースト a をホロビト c に使ったときのパワーの伸び（聞かずに分かる分だけ）。印字の +N に、
+// ワザ自身の効果（共鳴・エナ詠みの「このワザのパワーを+N」。義を持って天を統べる HB01-084）と、
+// 使ったホロビトの「ワザを使っているなら、パワーを+N」（くろぼ〜ちゃん HB01-067）で増える分を足す。使えない・上がらないホロビトなら null / 0
+function aiActGainOn(a, c, W){
+  var g = aiActGain(a); if (g === null || !c || !c.up || (W && !W.tip)) return g;
+  if (a.kind !== "boost" && selfEffectArgs(c.key, "cannot_use_waza")) return null;
+  var loc = locOf(c), front = loc && loc.zone === "line" ? lineTop(1 - loc.pi, loc.idx) : null;
+  if (selfEffectArgs(c.key, "no_power_up_in_battle") || selfEffectArgs(c.key, "no_power_up_in_battle_both") ||
+      (front && front.up && selfEffectArgs(front.key, "no_power_up_in_battle_both"))) return 0;
+  var sum = function(card, self, x){
+    var parts = [], asks = [], t = 0;
+    absOf(card).forEach(function(ab){ powerFx(x, ab, self, parts, asks, ""); });
+    parts.forEach(function(q){ t += q.n; }); return t;
+  };
+  var key = a.kind === "boost" ? "boostUsed" : "wazaUsed", had = c[key], before = sum(c, "このホロビト", ctxOf(c));
+  c[key] = (had || []).concat([{ uid:a.c.uid, key:a.c.key, mod:"+" + g }]);   // 仮に使ったことにして数え、すぐ元に戻す
+  try {
+    g += sum(c, "このホロビト", ctxOf(c)) - before;
+    if (a.kind !== "boost"){ var wx = ctxOf(a.c); wx.user = c; g += sum(a.c, "このワザ", wx); }
+  } finally { if (had === undefined) delete c[key]; else c[key] = had; }
+  return g;
+}
+// ワザを使ったあとに戻ってくる分の値打ち: 「使ったとき」「バトルが終わったとき」の効果
+// （手札に戻る＝行くも・ザ・ループ HB01-095、エナが未使用になる＝石の上にも三念 HB01-075 など）
+function aiActBack(a, c, W){ return a.kind === "boost" || !W.tip ? 0 : aiFxVal(a.c, "used", W, c) + aiFxVal(a.c, "ended", W, c); }
+// 「このホロビトのバトルが終わったとき、自分のエナを全て未使用にする。その後、自分のエナをN枚選び、それを使用済みにする」（滅獣 ガシャドクロ HB01-099）を
+// 持つ自分のホロビトが from 以降のラインにいて、バトルが終わるまでラインに残ると見られる（ダウンしていない・破壊されない）とき、そのラインと N を返す。
+// そのバトルが終わるまでに使ったエナは未使用に戻るので、使っても損にならない
+function aiEnaReset(pi, from){
+  for (var i = from || 0; i < LINE_COUNT; i++){
+    var c = lineTop(pi, i); if (!c || !c.up) continue;
+    if (c.turned && stOfBadge(c, /^破壊されない$/).st !== "on") continue;
+    var hit = null;
+    aiSureFx(c, "ended").forEach(function(b){
+      if (hit) return;
+      var at = -1; b.fx.forEach(function(e, j){ if (e.part === "all_own_ena_unused") at = j; });
+      if (at < 0) return;
+      var e1 = b.fx[at + 1], e2 = b.fx[at + 2];
+      hit = { line:i, n: e1 && e2 && e1.part === "select_own" && (e1.args || {}).what === "エナ" && e2.part === "make_used" ? e1.args.n : 0 };
+    });
+    if (hit) return hit;
+  }
+  return null;
+}
+// エンドフェイズに未使用で残ると見られるエナの枚数（エナドローで引ける枚数）。spent: これから使う枚数
+function aiEnaLeft(pi, spent, W){
+  var r = W.tip ? aiEnaReset(pi, 0) : null;
+  return r ? Math.max(0, state.players[pi].ena.length - r.n) : untappedEna(pi).length - (spent || 0);
+}
+// 墓地から選ぶワザ（手札に戻す・使う）: 自分のホロビト（user があればそのホロビト）に使ったとき、いちばんパワーが伸びるもの。
+// 使ったあとに戻ってくる分（aiActBack）も足して比べる。同じなら先に並んでいるもの
+function aiPickWaza(pi, uids, user){
+  var W = aiW(pi), hs = user ? [user] : [], best = null;
+  if (!W.tip) return uids[0];
+  if (!user) for (var i = 0; i < LINE_COUNT; i++){ var t = lineTop(pi, i); if (t && t.up) hs.push(t); }
+  uids.forEach(function(u){
+    var c = findCard(u).card, a = { c:c, kind:"waza" }, sc = 0;
+    hs.forEach(function(h){ var g = aiActGainOn(a, h, W); if (g !== null) sc = Math.max(sc, g / 1000 + aiActBack(a, h, W)); });
+    if (!best || sc > best.sc) best = { uid:u, sc:sc };
+  });
+  return best.uid;
 }
 // ラインにいるカードのいまのパワー。バトル中のホロビトは使ったワザ・ブーストも数える
 function aiLinePow(p, i, c){
@@ -5775,6 +5861,8 @@ function aiLines(pi, from, W, resp){
   var side = function(p, i, c){
     if (!c) return null;
     return { c:c, pw:aiLinePow(p, i, c), dd:aiDD(c), bar:aiBar(c),
+             dies: !!c.turned && stOfBadge(c, /^破壊されない$/).st !== "on",   // ダウンしていて、ダメージを受けると破壊される
+             ed: W.fx && W.tip ? aiEndDmg(c) : null,
              loss: aiHoloLoss(c, W) - (c.turned ? 0 : aiFxVal(c, "downed", W)),   // ダウンしたときの効果（HD02-016 など）は損を減らす
              won: aiFxVal(c, "won_battle", W), end: aiFxVal(c, "ended", W) };
   };
@@ -5793,10 +5881,12 @@ function aiEval(pi, lines, resp, bonus, W){
     var L = lines[k], a = L.a, b = L.b;
     if (a && a.pw === null || b && b.pw === null) continue;    // パワーが分からないラインは数えない
     var pa = a ? a.pw + (bonus && bonus[L.i] || 0) : 0, pb = b ? b.pw : 0;
-    sc += (a ? a.end : 0) - (b ? b.end : 0);
     var w = !b ? 1 : !a ? -1 : pa > pb ? 1 : pb > pa ? -1 : 0;
-    if (w === 0){ sc += b.loss - a.loss; continue; }
-    if (w > 0){
+    // 「バトルが終わったとき」は、そのときラインにいるホロビトだけが発動する（総合ルール 6.3.2.12）。ダウンしていて負ける・引き分けるホロビトは破壊されるので数えない
+    var aOn = a && !(W.tip && w <= 0 && a.dies), bOn = b && !(W.tip && w >= 0 && b.dies);
+    sc += (aOn ? a.end : 0) - (bOn ? b.end : 0);
+    if (w === 0) sc += b.loss - a.loss;
+    else if (w > 0){
       var n = Math.max(0, a.dd - (b ? b.bar : 0));
       if (b) sc += b.loss;
       sc += a.won;
@@ -5810,6 +5900,9 @@ function aiEval(pi, lines, resp, bonus, W){
       if (aiHit(me, m)) return sc - W.kill;
       sc -= m * W.hit;
     }
+    // バトルが終わったときに相手プレイヤーに与えるダメージ（滅獣 雷爪レオ HB02-031）。「トドメは刺せない」の注記がなければ、ハートが0枚ならトドメ
+    if (aOn && a.ed){ if (aiHit(op, a.ed.n)){ if (a.ed.fin) return sc + W.kill; } else sc += a.ed.n * W.hit; }
+    if (bOn && b.ed){ if (aiHit(me, b.ed.n)){ if (b.ed.fin) return sc - W.kill; } else sc -= b.ed.n * W.hit; }
   }
   return sc;
 }
@@ -5848,12 +5941,14 @@ function aiResp(pi){ return state.phase === 0 && state.first === pi; }   // 自�
 // 「ふつう」: 出したときの見通しの伸び（出たときの効果、下になるホロビトの「オーバービートされるとき」の効果を含む）から、
 // 使うエナの分（エナドローで引けなくなる枚数）を引いて、いちばん伸びる出し方。伸びなければ出さない
 function aiPlanPlay(pi){
-  var W = aiW(pi), resp = aiResp(pi), base = aiValue(pi, 0, resp), best = null;
+  var W = aiW(pi), resp = aiResp(pi), base = aiValue(pi, 0, resp), best = null, left0 = aiEnaLeft(pi, 0, W);
   aiPlays(pi).forEach(function(mv){
     var ov = (mv.top ? aiFxVal(mv.top, "overbeaten", W) : 0) + (mv.top2 ? aiFxVal(mv.top2, "overbeaten", W) : 0);   // 重ねる前の状態で数える（HD02-009「ダウンしているなら」）
-    var after = function(){ return aiValue(pi, 0, resp) + aiFxVal(mv.c, "entered", W); };
+    // 使うエナの損は、エンドフェイズに未使用で残るエナが何枚減るかで数える（ふつうは使った枚数。
+    // 滅獣 ガシャドクロ HB01-099 がバトルのあとにエナを未使用に戻すなら、その前に使った分は減らない）
+    var left = 0, after = function(){ left = aiEnaLeft(pi, mv.need, W); return aiValue(pi, 0, resp) + aiFxVal(mv.c, "entered", W); };
     var val = mv.dob ? aiTryDob(pi, mv, after) : aiTry(pi, mv.c, mv.idx, after);
-    mv.gain = val + ov - base - mv.need * W.draw;
+    mv.gain = val + ov - base - (left0 - left) * W.draw;
     if (!best || mv.gain > best.gain) best = mv;
   });
   if (!best || best.gain <= 0) return null;
@@ -5886,28 +5981,41 @@ function aiPlanBattle(p, acts, W){
   var L0 = state.battle.line, lines = aiLines(p, L0, W), budget = untappedEna(p).length, m = aiMemoNow();
   var slots = lines.filter(function(L){ return L.a && L.b; }).map(function(L){ return L.i; });
   if (slots.indexOf(L0) < 0) return -1;
+  // エナが未使用に戻るバトル（滅獣 ガシャドクロ HB01-099）があるなら、そのラインまでに使うエナは損に数えない。
+  // そのあとのラインで使えるのは、戻ったあとに未使用で残る枚数まで
+  var rs = W.tip ? aiEnaReset(p, L0) : null, budB = rs ? Math.max(0, state.players[p].ena.length - rs.n) : budget;
   var cand = [];
-  acts.forEach(function(a, i){ var g = aiActGain(a), c = aiActCost(a); if (g !== null && c <= budget && !m.bad["w" + a.c.uid]) cand.push({ i:i, g:g, c:c }); });
-  cand = cand.sort(function(x, y){ return y.g - x.g; }).slice(0, 6);
+  acts.forEach(function(a, i){
+    var c = aiActCost(a), g = {}, back = {}, top = 0;
+    if (c > Math.max(budget, budB)) return;
+    // ラインごとの伸び: 共鳴・エナ詠み・「ワザを使っているなら」で、使うホロビトによって変わる
+    slots.forEach(function(j){
+      if (j === L0 && m.bad["w" + a.c.uid + "@" + L0]) return;   // このラインで一度選んで使えなかったもの
+      var h = lineTop(p, j), v = aiActGainOn(a, h, W); if (v){ g[j] = v; back[j] = aiActBack(a, h, W); top = Math.max(top, v); } });
+    if (top) cand.push({ i:i, g:g, back:back, top:top, c:c });
+  });
+  cand = cand.sort(function(x, y){ return y.top - x.top; }).slice(0, 6);
   var bonus = {}, at = [], best = { v:-Infinity, use:-1 };
-  (function rec(k, spent){
+  (function rec(k, sA, sB, extra){
     if (k === cand.length){
-      var v = aiEval(p, lines, false, bonus, W) - spent * W.draw - at.length * W.card;
+      var v = aiEval(p, lines, false, bonus, W) - sB * W.draw - at.length * W.card + extra;
       if (v > best.v){
         var now = at.filter(function(x){ return x.j === L0; }).sort(function(x, y){ return y.g - x.g; });
         best = { v:v, use: now.length ? now[0].i : -1 };
       }
       return;
     }
-    rec(k + 1, spent);                                   // 使わない
+    rec(k + 1, sA, sB, extra);                           // 使わない
     var x = cand[k];
-    if (spent + x.c > budget) return;
     slots.forEach(function(j){
-      bonus[j] = (bonus[j] || 0) + x.g; at.push({ i:x.i, g:x.g, j:j });
-      rec(k + 1, spent + x.c);
-      bonus[j] -= x.g; at.pop();
+      if (!x.g[j]) return;
+      var free = rs && j <= rs.line;                     // エナが未使用に戻る前のライン
+      if (free ? sA + x.c > budget : rs ? sB + x.c > budB : sA + sB + x.c > budget) return;
+      bonus[j] = (bonus[j] || 0) + x.g[j]; at.push({ i:x.i, g:x.g[j], j:j });
+      rec(k + 1, sA + (free ? x.c : 0), sB + (free ? 0 : x.c), extra + x.back[j]);
+      bonus[j] -= x.g[j]; at.pop();
     });
-  })(0, 0);
+  })(0, 0, 0, 0);
   return best.use;
 }
 // いまのラインのバトルが my 対 op で終わったときの点数（このラインだけ。自分から見て。配分しないとき）
@@ -5930,20 +6038,21 @@ function aiWazaChoice(p, acts, oppCan){
   var best = -1, bestV = 0, normal = aiNormal(p), W = aiW(p), cur = normal ? aiLineValue(p, my, op, W) : 0;
   if (normal && W.plan) best = aiPlanBattle(p, acts, W);
   else acts.forEach(function(a, i){
-    var g = aiActGain(a);
-    if (m.bad["w" + a.c.uid] || g === null) return;   // 一度選んで使えなかったもの（条件を満たさないなど）は選び直さない
+    var g = aiActGainOn(a, battler(p), W);
+    if (m.bad["w" + a.c.uid + "@" + state.battle.line] || !g) return;   // このラインで一度選んで使えなかったもの（条件を満たさないなど）は選び直さない
     if (!normal){
       if (my + g > op && (best < 0 || aiActCost(a) < aiActCost(acts[best]))) best = i;
       return;
     }
     // 「ふつう」: 勝てる・引き分けに持ち込める（ハートへのダメージを防げる）なら、そのラインの点数の伸びから、使うカードとエナの分を引いて比べる
-    var v = aiLineValue(p, my + g, op, W) - cur - W.card - aiActCost(a) * W.draw;
+    var v = aiLineValue(p, my + g, op, W) - cur - W.card - aiActCost(a) * W.draw + aiActBack(a, battler(p), W);
     if (v > bestV){ bestV = v; best = i; }
   });
   if (best < 0) return no((!normal ? "使っても上回れない" : W.plan ? "このラインで使うより、あとのラインに回すか使わないほうが得" : "使っても割に合わない") +
     "（" + my + " 対 " + op + "）なので");
-  var a = acts[best], g2 = aiActGain(a);
-  m.bad["w" + a.c.uid] = true;
+  var a = acts[best], g2 = aiActGainOn(a, battler(p), W);
+  // 選んだことをラインごとに覚える（使えなかったときに同じ手を繰り返さないため）。手札に戻ってきたワザ（行くも・ザ・ループ HB01-095）は、次のラインでまた使える
+  m.bad["w" + a.c.uid + "@" + state.battle.line] = true;
   aiSay(p, (a.kind === "boost" ? "ブースト" : "ワザ") + "「" + nm(a.c) + "」を使う（" + my + " 対 " + op + "。+" + g2 + " で" +
     (my + g2 > op ? "上回る" : my + g2 === op ? "引き分けにする" : "差を詰める") + "）");
   return best;

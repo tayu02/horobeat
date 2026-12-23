@@ -317,6 +317,58 @@ async function run(label, viewport, touch, full){
   await p.click('#btnPhase'); await wait(100);
   ok(await until(()=>state.players[1].line[1][0] && state.players[1].line[1][0].turned && !state.players[1].line[0][0].turned && state.players[1].deck.length<=8,8000),
      '（HB02-098）AI が、召喚フェイズの初めに他のギャングのホロビトへ1ダメージを与え、効果とドローステップで2枚引く');
+  // ---- 公式の遊び方の画像「その一 ワザを連打してパワーアップ！」「その二 エナを沢山貯めよう！」から足した考え方（2026-12-22）----
+  await setup({},{});   // 前の試験で開いたままの画面を閉じる
+  await pickAi('normal');
+  const E=n=>Array(n).fill('HB01-074');   // 青のエナ（骸のガシャ）
+  // その一: 義を持って天を統べる(+2000。共鳴：ジャスティスで +3000) を、くろぼ〜ちゃん(2000。ワザを使っているなら +3000) に使えば +8000。
+  // 印字の +2000 だけで見ると 4000 対 9000 で届かないが、上乗せを数えれば 10000 で勝てる
+  await setup({line:[['HB02-026']]},{line:[['HB01-067']], hand:['HB01-084'], ena:E(1)},{phase:1,first:1});
+  await p.click('#btnPhase'); await settle();
+  s=await S();
+  ok((await log()).includes('ワザ「義を持って天を統べる」を使う（2000 対 9000。+8000 で上回る'),'（その一）AI が、共鳴と「ワザを使っているなら」の上乗せを数えて、くろぼ〜ちゃんにワザを使う（+8000）');
+  ok(top(s,0,0).turned && !top(s,1,0).turned && s.players[1].heart.every(c=>!c.turned),'（その一）くろぼ〜ちゃんが 10000 対 9000 で勝つ');
+  // その一: 九郎坊&義彦 が召喚フェイズを終えたときに墓地から拾うワザは、先に並んでいる 石の上にも三念(+2000) ではなく、
+  // ジャスティスのホロビトに使うと +5000 になる 義を持って天を統べる
+  await setup({line:[['HB01-001']]},{line:[['HB01-096']], grave:['HB01-075','HB01-084'], ena:E(1), flags:{enaCharged:true}},{phase:1,first:0});
+  ok(await until(()=>state.phase===2,8000),'（その一）AI が召喚フェイズを終える');
+  await settle();
+  s=await S();
+  ok(s.players[1].grave.some(c=>c.key==='HB01-075') && !s.players[1].grave.some(c=>c.key==='HB01-084') && (await log()).includes('義を持って天を統べる を手札に戻した'),
+     '（その一）AI の 九郎坊&義彦 が、墓地のコスト1のワザのうち、いちばんパワーが伸びる 義を持って天を統べる を手札に戻す');
+  // その二: 行くも・ザ・ループ は使っても手札に戻るので、第1ライン（4000+3000 対 5000 で勝ち）で使い、戻ってきたら第2ライン（対 7000 を引き分け）でも使う
+  await setup({line:[['HD02-004'],['HB01-074']]},{line:[['HD02-003'],['HD02-003']], hand:['HB01-095'], ena:E(4)},{phase:1,first:1});
+  await p.click('#btnPhase'); await settle();
+  s=await S();
+  ok(((await log()).match(/ワザ「行くも・ザ・ループ」を使う/g)||[]).length===2 && s.players[1].hand.some(c=>c.key==='HB01-095') && s.players[1].ena.every(c=>c.turned),
+     '（その二）AI が 行くも・ザ・ループ を第1ラインで使い、手札に戻ってきたら第2ラインでもう一度使う（エナ4枚を使い、ワザは手札に残る）');
+  ok(top(s,0,0).turned && top(s,0,1).turned && top(s,1,1).turned && s.players[1].heart.every(c=>!c.turned),'（その二）第1ラインは勝ち、第2ラインは引き分けにして、AI のハートはダメージを受けない');
+  // その二: 滅獣 ガシャドクロ がいれば、バトルのあとにエナが未使用に戻る（そのあと4枚を使用済み）ので、その前に使うエナは損にならない。
+  // エナ8枚を全部使う 麺合 チカラガツク(コスト8・10000。相手のいない第2ラインに出して不戦勝) も出す
+  const E8=E(7).concat(['HD02-003']);   // 緑のカードを出すので、緑のエナを1枚混ぜる
+  await setup({line:[['HB01-001']]},{line:[['HB01-099']], hand:['PR-024'], ena:E8, flags:{enaCharged:true}},{phase:1,first:0});
+  ok(await until(()=>state.phase===2,8000),'（その二）AI が召喚フェイズを終える');
+  await settle();
+  s=await S();
+  ok(s.players[1].line[1].some(c=>c.key==='PR-024'),'（その二）ガシャドクロがいるとき: エナを8枚使っても戻るので、麺合 チカラガツク を出す');
+  ok(s.players[1].ena.filter(c=>c.turned).length===4 && s.players[1].ena.length===8,'（その二）ガシャドクロのバトルのあと、エナは全て未使用に戻り、4枚だけ使用済みになる');
+  // ガシャドクロがいなければ（骸のガシャ）、同じ盤面でも出さない（エナを8枚使うと、エナドローで8枚引けなくなる）
+  await setup({line:[['HB01-001']]},{line:[['HB01-074']], hand:['PR-024'], ena:E8, flags:{enaCharged:true}},{phase:1,first:0});
+  ok(await until(()=>state.phase===2,8000),'（その二）AI が召喚フェイズを終える（ガシャドクロなし）');
+  await settle();
+  s=await S();
+  ok(!s.players[1].line[1].length && s.players[1].hand.some(c=>c.key==='PR-024') && s.players[1].ena.every(c=>!c.turned),'（その二）ガシャドクロがいなければ、エナを8枚使う 麺合 チカラガツク は出さず、エナを残す');
+  // 滅獣 雷爪レオ(HB02-031): 赤のエナが7枚あれば、バトルに負けてもラインに残り、バトルが終わったときの1ダメージでトドメを刺せる（相手のハートが0枚）。それを見通して出す
+  await setup({line:[['HB02-026']], heart:0},{hand:['HB02-031'], ena:Array(7).fill('HD01-001'), flags:{enaCharged:true}},{phase:1,first:0});
+  ok(await until(()=>state.phase===2,8000),'（HB02-031）AI が召喚フェイズを終える（赤のエナ7枚）');
+  await settle();
+  ok(await until(()=>state.winner===1,5000) && (await S()).players[1].line[0].some(c=>c.key==='HB02-031'),'（HB02-031）AI が、バトルが終わったときのダメージでトドメを刺せると見通して 雷爪レオ を出し、勝つ');
+  // 赤のエナが6枚なら（出すと 9000 に負けるだけなので）出さない
+  await setup({line:[['HB02-026']], heart:0},{hand:['HB02-031'], ena:Array(6).fill('HD01-001'), flags:{enaCharged:true}},{phase:1,first:0});
+  ok(await until(()=>state.phase===2,8000),'（HB02-031）AI が召喚フェイズを終える（赤のエナ6枚）');
+  s=await S();
+  ok(s.players[1].hand.some(c=>c.key==='HB02-031') && s.winner===undefined,'（HB02-031）赤のエナが6枚なら、エナ詠みを満たさないので 雷爪レオ を出さない');
+  await settle();
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
 }
