@@ -2018,6 +2018,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await battle();
   ok((await log()).includes('相手が受けるダメージ：0（基本 1・1バリア −1）'),'HB02-014: 正面にいないときは、1バリアでダメージが減る（第1ラインの骸のガシャが勝っても 1−1＝0）');
   // 首領デカケゲン(HB01-066) の「バリアで減らす分のダメージ」は、バリアを失っているので与えない
+  // 首領デカケゲンは、バリアを失っている間は相手にダメージを与えない（依頼者の判断 2026-12-23。rules_guess.md A-32）
   await setup({hand:['PR-014'], line:[['HB02-014']], ena:[R(),R(),R()], heart:H5},{line:[['HB01-066']], heart:[{k:'HB01-086',up:false},{k:'HB01-086',up:false}]});
   await battle(); await useW('雷風怒濤'); await passAll(); await settle();
   s=await S();
