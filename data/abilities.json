@@ -2253,6 +2253,42 @@
       }
     }
   ],
+  "HB02-011": [
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "entered"
+      },
+      "effects": [
+        {
+          "part": "look_top_n_of_deck",
+          "args": {
+            "n": 5
+          },
+          "then": "。"
+        },
+        {
+          "part": "may_reveal_double_overbeat_to_hand",
+          "args": {
+            "n": 1
+          },
+          "then": "。"
+        },
+        "rest_to_bottom_any_order"
+      ]
+    }
+  ],
+  "HB02-014": [
+    {
+      "effects": [
+        "front_loses_barrier"
+      ],
+      "note": {
+        "part": "note_only_while_front",
+        "sep": "\n"
+      }
+    }
+  ],
   "HB02-021": [
     {
       "trigger": {

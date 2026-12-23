@@ -369,6 +369,26 @@ async function run(label, viewport, touch, full){
   s=await S();
   ok(s.players[1].hand.some(c=>c.key==='HB02-031') && s.winner===undefined,'（HB02-031）赤のエナが6枚なら、エナ詠みを満たさないので 雷爪レオ を出さない');
   await settle();
+  // 公式サイトのよくある質問 43: 鼠合 キュウジロウ(HD01-012) はブーストを使えば +3000（聞かずに満たす）。
+  // AI は、ブーストの +2000 だけでは届かない相手（8500）にも、+3000 を数えて使う（6000＋2000＋3000 ＝ 11000）
+  await setup({line:[['HB01-017']]},{line:[['HD01-012']], hand:['HD01-001'], ena:['HD01-001']},{phase:1,first:1});
+  await p.click('#btnPhase'); await settle();
+  s=await S();
+  ok((await log()).includes('+5000 で上回る') && !s.players[1].hand.some(c=>c.key==='HD01-001'),'（よくある質問 43）AI が、鼠合 キュウジロウの「ブーストを使っているなら +3000」を数えてブーストを使う（+5000）');
+  ok(top(s,0,0).turned && s.players[1].heart.every(c=>!c.turned),'（よくある質問 43）鼠合 キュウジロウが 11000 対 8500 で勝つ');
+  // 公式サイトのよくある質問 35: 正面が 森合 フルツキ(HB01-060) でも、ホロビト自身の「ワザを使っているなら +3000」は足される（ワザのパワーは足されない）。
+  // AI の見積もりは、義を持って天を統べる（+2000、共鳴で +3000）をくろぼ〜ちゃんに使うと +3000（効果の分だけ）
+  await setup({line:[['HB01-060']]},{line:[['HB01-067']], hand:['HB01-084'], ena:E(1)},{phase:1,first:1});
+  const g=await p.evaluate(()=>{ const P=state.players[1]; return aiActGainOn({c:P.hand[0],kind:'waza'}, P.line[0][0], AI_W); });
+  ok(g===3000,'（よくある質問 35）AI の見積もり: 森合 フルツキが正面のとき、ワザの上乗せは「ワザを使っているなら +3000」の分だけ（'+g+'）');
+  await p.click('#btnPhase'); await settle();
+  s=await S();
+  ok(s.players[1].hand.some(c=>c.key==='HB01-084'),'（よくある質問 35）5000 では 9000 に届かないので、AI はワザを使わない');
+  // 家長カマブキ(HB02-014): 正面のホロビトのバリアを失わせるので、AI はバリアで防げるとは見ない
+  await setup({line:[['HB02-014']]},{line:[['PR-032']]},{phase:1,first:1});
+  const bar=await p.evaluate(()=>aiBar(state.players[1].line[0][0]));
+  ok(bar===0,'（HB02-014）AI の見積もり: 正面に家長カマブキがいる翅けげんのバリアは 0（'+bar+'）');
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
 }

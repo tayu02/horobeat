@@ -809,6 +809,18 @@
     "instead_of_grave_top_to_ena_used": {
       "role": "効果",
       "text": "その一番上のカードを墓地に置くかわりに自分のエナゾーンに使用済みで置く"
+    },
+    "may_reveal_double_overbeat_to_hand": {
+      "role": "効果",
+      "text": "その中からダブルオーバービートを持つカードを{n}枚見せ、手札に加えてもよい"
+    },
+    "front_loses_barrier": {
+      "role": "効果",
+      "text": "正面のホロビトはバリアを失う"
+    },
+    "note_only_while_front": {
+      "role": "補足",
+      "text": "（このホロビトが正面にいる間のみ失う）"
     }
   }
 }

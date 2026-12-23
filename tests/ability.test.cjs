@@ -33,6 +33,16 @@ const { ok } = H;
   ok(a31.sub[0].note.part === 'note_can_finish' && a31.sub[0].effects[0].part === 'damage_to_opponent', '補足は note_can_finish（「トドメは刺せない」の note_no_finish とは別の部品）として読む');
   ok(!A.parse(T31.replace('（トドメもさせる）', '（トドメも刺せる）'), P).ok, '補足が印字と違う字（「刺せる」）なら分解しない');
 
+  // 「その中からダブルオーバービートを持つカードを1枚見せ、…」（雷獣紋 レオ HB02-011。2026-12-23）
+  const T11 = 'このホロビトが出たとき、自分の山札の上から5枚を見る。その中からダブルオーバービートを持つカードを1枚見せ、手札に加えてもよい。残りを好きな順で山札の一番下に置く。';
+  ok(rt(T11), '「その中からダブルオーバービートを持つカードを1枚見せ、手札に加えてもよい」を分解して組み立て直せる');
+  ok(A.parse(T11, P).ability.effects[1].part === 'may_reveal_double_overbeat_to_hand', '「ワザを1枚見せ」（may_reveal_waza_to_hand）とは別の部品として読む');
+  // 「正面のホロビトはバリアを失う。」と改行した補足（家長カマブキ HB02-014。2026-12-23）
+  const T14 = '正面のホロビトはバリアを失う。\n（このホロビトが正面にいる間のみ失う）';
+  ok(rt(T14), '「正面のホロビトはバリアを失う。」と、改行した補足「（このホロビトが正面にいる間のみ失う）」を分解して組み立て直せる');
+  const a14 = A.parse(T14, P).ability;
+  ok(!a14.trigger && a14.effects[0] === 'front_loses_barrier' && a14.note.part === 'note_only_while_front', '発動のきっかけのない常時の効果（front_loses_barrier）と補足（note_only_while_front）として読む');
+
   // 転記ゆれの検出から除く「正当な違い」
   const R = '自分の赤のホロビトが4体以上ラインに出ているなら、このホロビトのパワーを+5000する。';
   ok(A.sameShape(R, '自分のホロビトが4体以上ラインに出ているなら、このホロビトのパワーを+4000する。', P), '省略できる語の有無と数字だけの違いは正当とみなす');

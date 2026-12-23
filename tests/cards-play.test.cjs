@@ -670,9 +670,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   // HD01-012 このホロビトがブーストを使っているなら、このホロビトのパワーは+3000される
   await setup({hand:['HD01-001'], line:[['HD01-012']], ena:[R()], heart:H5},{line:[['HB01-033']], heart:H5});
   await battle(); await choose('ブーストで使う');
-  ok((await q()).includes('「このホロビトがブーストを使っている」に当たる') && (await q()).includes('同じ意味かは印字から分かりません'),'HD01-012: ブーストを使ったとき、「が使っている」に当たるかは聞く（「に使う」と同じ意味かは未確定）');
-  await ans(0);
-  ok((await log()).includes('自分 11000'),'HD01-012: 「当たる」→ 6000＋ブースト 2000＋3000 ＝ 11000');
+  // 2026-12-23〜 聞かずに満たす（公式サイトのよくある質問 43。それまでは「が使う」と「に使う」が同じ意味かを聞いていた）
+  ok(!(await q()).includes('に当たる') && (await log()).includes('自分 11000（印字 6000＋効果 +3000＋ブースト「レオまる」+2000）'),'HD01-012: ブーストを使うと、聞かずに 6000＋ブースト 2000＋3000 ＝ 11000');
 
   // HB01-014 ヒナタを導く七尾: 左辺のブーストが刷りによって違う（UC は +2000 ①、DR は印字なし）。
   // デッキに入れた絵柄の刷りの印字で遊ぶ（2026-12-18 依頼者の判断。rules_guess.md A-27）。UC の絵柄（art なし）はブーストに使える
@@ -1979,6 +1978,164 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await battle();
   s=await S();
   ok(s.players[0].grave.some(c=>c.key==='HB02-031') && s.winner===undefined,'HB02-031: ダウン中に負けて破壊されたら、バトルが終わったときにラインにいないので発動しない');
+
+  // ===== HB02-011 雷獣紋 レオ（2026-12-23 受領）=====
+  // 出たとき、自分の山札の上から5枚を見る。その中からダブルオーバービートを持つカードを1枚見せ、手札に加えてもよい。残りを好きな順で山札の一番下に置く
+  await setup({hand:['HB02-011'], deck:['HD01-001','HB02-033','HB01-019','HB02-063','HD01-001','HB01-001'], heart:H5},{heart:H5});
+  await moveTo(await inZone(0,'hand','HB02-011'),'line',0);
+  ok((await q()).includes('ダブルオーバービートを持つカード') && (await opts()).filter(t=>t!=='加えない' && t!=='盤面を見る').join()==='雷雷双重 レオジン',
+     'HB02-011: 見た5枚のうち、ダブルオーバービートを持つカード（雷雷双重 レオジン）だけを候補に出す（ワザや、ほかのホロビトは候補にしない）');
+  await choose('雷雷双重 レオジン');
+  ok((await q()).includes('残り 4 枚を山札の一番下'),'HB02-011: 残り4枚を山札の一番下に置く順を聞く');
+  await choose('見た順のまま置く');
+  s=await S();
+  ok(s.players[0].hand.some(c=>c.key==='HB02-033') && (await log()).includes('雷雷双重 レオジン を見せて手札に加えた'),'HB02-011: 選んだカードを見せて手札に加える（記録に名前が出る）');
+  ok(s.players[0].deck.slice(-4).map(c=>c.key).join()==='HD01-001,HB01-019,HB02-063,HD01-001' && s.players[0].deck[0].key==='HB01-001','HB02-011: 残り4枚は山札の一番下へ。6枚目だったカードが山札の一番上になる');
+  await close();
+  // 加えなくてもよい
+  await setup({hand:['HB02-011'], deck:['HB02-033','HD01-001','HD01-001','HD01-001','HD01-001'], heart:H5},{heart:H5});
+  await moveTo(await inZone(0,'hand','HB02-011'),'line',0);
+  await choose('加えない'); await choose('見た順のまま置く');
+  s=await S();
+  ok(!s.players[0].hand.length && s.players[0].deck.slice(-5)[0].key==='HB02-033','HB02-011: 加えないことも選べる（5枚とも山札の一番下へ）');
+  await close();
+  // 見た中にダブルオーバービートを持つカードがなければ、加えられない
+  await setup({hand:['HB02-011'], deck:['HD01-001','HB01-019','HB01-001','HD01-001','HB01-001'], heart:H5},{heart:H5});
+  await moveTo(await inZone(0,'hand','HB02-011'),'line',0);
+  ok((await log()).includes('見た中にダブルオーバービートを持つカードがない') && (await q()).includes('残り 5 枚'),'HB02-011: 見た中になければ手札に加えず、5枚とも山札の一番下に置く');
+  await choose('見た順のまま置く'); await close();
+
+  // ===== HB02-014 家長カマブキ（2026-12-23 受領）=====
+  // 正面のホロビトはバリアを失う。（このホロビトが正面にいる間のみ失う）
+  await setup({line:[['HB02-014']], heart:H5},{line:[['PR-032']], heart:H5});
+  ok((await badges(0,0)).includes('正面はバリアを失う') && (await badges(1,0))==='バリアを失っている','HB02-014: 正面の翅けげん（1バリア）の印が「バリアを失っている」に替わる（'+(await badges(1,0))+'）');
+  await battle();
+  s=await S();
+  ok((await log()).includes('バリアを失っているので、ダメージは減らない') && s.players[1].heart[4].turned,'HB02-014: 正面のホロビトに勝つと、バリアで減らずに相手のハートに1ダメージ');
+  // 正面にいなければ失わない
+  await setup({line:[['HB01-074'],['HB02-014']], heart:H5},{line:[['PR-032']], heart:H5});
+  ok((await badges(1,0))==='1バリア','HB02-014: 正面にいなければ、相手のホロビトはバリアを失わない（第2ラインの家長カマブキ → 第1ラインの翅けげんは 1バリア のまま）');
+  await battle();
+  ok((await log()).includes('相手が受けるダメージ：0（基本 1・1バリア −1）'),'HB02-014: 正面にいないときは、1バリアでダメージが減る（第1ラインの骸のガシャが勝っても 1−1＝0）');
+  // 首領デカケゲン(HB01-066) の「バリアで減らす分のダメージ」は、バリアを失っているので与えない
+  await setup({hand:['PR-014'], line:[['HB02-014']], ena:[R(),R(),R()], heart:H5},{line:[['HB01-066']], heart:[{k:'HB01-086',up:false},{k:'HB01-086',up:false}]});
+  await battle(); await useW('雷風怒濤'); await passAll(); await settle();
+  s=await S();
+  ok((await log()).includes('バリアで減らす分はない') && s.players[0].heart.every(c=>!c.turned),'HB02-014: 正面の首領デカケゲンはバリアを失っているので、「バリアで減らす分のダメージ」を与えない（自分のハートは無傷）');
+  ok(s.players[1].heart.length===1,'HB02-014: 2バリアで減らないので、相手は2ダメージ（基本1＋雷風怒濤の+1）を受けてハートを1枚失う');
+
+  // ===== 公式サイト「よくある質問」に足された12件（2026-12-23 取得。rules_confirmed.md §18-7 の 34〜45）=====
+  // 34: 森合 フルツキ(HB01-060) とのバトルでも、ワザの「使ったとき」の効果は発動する（パワーを上げるもの以外は適用される）
+  await setup({hand:['HB01-052'], line:[['HB01-034']], ena:['HD02-001'], heart:H5},{line:[['HB01-060']], hand:['HD01-001'], heart:H5});
+  await battle(); await useW('勝ちにいくぞ');
+  pk=await picks(); if(pk.length) await tap(pk[0]); await settle();
+  s=await S();
+  ok(s.players[1].grave.some(c=>c.key==='HD01-001') && !s.players[1].hand.length,'FAQ 34: 森合 フルツキが正面でも、勝ちにいくぞ…！の「使ったとき、相手は手札を1枚選んで捨てる」は発動する');
+  ok((await log()).includes('自分 2000') && (await log()).includes('ワザ・ブーストの分は足さない'),'FAQ 34: ワザのパワー（+2000）は足されない（2000 のまま）');
+  // 35: くろぼ〜ちゃん(HB01-067) の「ワザを使っているなら +3000」は、ワザやブーストによるパワーの上昇ではないので適用される
+  await setup({hand:['HD03-008'], line:[['HB01-067']], ena:[B(),B()], heart:H5},{line:[['HB01-060']], heart:H5});
+  await battle(); await useW('呪わば地獄まで'); await settle();
+  ok((await log()).includes('自分 5000（印字 2000＋効果 +3000＋ワザ・ブーストの分は足さない'),'FAQ 35: 森合 フルツキが正面でも、くろぼ〜ちゃんの効果 +3000 は足される（5000。ワザの +5000 は足されない）');
+  // 36: 森合 フルツキが手札に戻ったら、それまでに使ったワザのパワーも加算される
+  await setup({hand:['HD03-008','HD03-008'], line:[['HB01-097']], ena:[B(),B(),B(),B()], heart:H5},{line:[['HB01-071','HB01-060']], heart:H5});
+  await battle(); await useW('呪わば地獄まで'); await useW('呪わば地獄まで'); await choose('持ち主'); await settle();
+  ok((await log()).includes('自分 16000（印字 6000＋ワザ「呪わば地獄まで」+5000＋ワザ「呪わば地獄まで」+5000）'),'FAQ 36: 2つ目のワザで森合 フルツキが手札に戻ると、フルツキがいた間に使ったワザのパワーも加算される（16000）');
+  await close();
+  // 37: バトル中の妖狐 七尾(HB01-031) が、ハートから出た夫婦円舞のえんら・えんら(HB01-024) と入れ替わってラインを離れたら、「バトルが終わったとき」は発動しない
+  await setup({line:[['HB01-031'],['HD01-001']], ena:[{k:'HD01-001',turned:true}], heart:[{k:'HB01-024',up:false,turned:true}]},{line:[['HB01-060']], heart:H5});
+  await battle(); await choose('トリガーを使う');
+  await tap(await top(0,1)); await tap(await top(0,0)); await settle();
+  s=await S();
+  ok(s.players[0].line[0].slice(-1)[0].key==='HB01-024' && s.players[0].line[1][0].key==='HB01-031','FAQ 37: えんら・えんらが第2ラインのレオまるに重なり、バトル中だった妖狐 七尾と位置を入れ替える');
+  ok(s.players[0].line[1][0].turned && s.players[0].ena[0].turned && (await log()).includes('「このホロビトのバトルが終わったとき」は発動しない'),'FAQ 37: 第2ラインへ動いた妖狐 七尾の「バトルが終わったとき」は発動しない（回復せず、エナも使用済みのまま）');
+  await close();
+  // 逆: バトル中のホロビトにえんら・えんらが重なり、第2ラインにいた妖狐 七尾と入れ替わったら、七尾の「バトルが終わったとき」が発動する
+  await setup({line:[['HD01-001'],[{k:'HB01-031',turned:true}]], ena:[{k:'HD01-001',turned:true}], heart:[{k:'HB01-024',up:false,turned:true}]},{line:[['HB01-060']], heart:H5});
+  await battle(); await choose('トリガーを使う');
+  await tap(await top(0,0)); await tap(await top(0,1));
+  pk=await picks(); if(pk.length) await tap(pk[0]); await settle();
+  s=await S();
+  ok(s.players[0].line[0][0].key==='HB01-031' && !s.players[0].line[0][0].turned && !s.players[0].ena[0].turned,'FAQ 37: 逆に、バトルのラインへ入れ替わってきた妖狐 七尾の「バトルが終わったとき」は発動する（赤のエナを未使用にし、回復する）');
+  await close();
+  // 38: 翅けげん(PR-032) は、間のラインが空いていても、相手のホロビトのみがいる第4ラインへ移動できる。エンドフェイズのスライドで前のラインに移動する
+  await setup({hand:['PR-032'], line:[['HD01-001']], heart:H5},{line:[['HD01-001'],[],[],['HD01-001']], heart:H5});
+  await moveTo(await inZone(0,'hand','PR-032'),'line',1);
+  ok((await opts()).some(t=>t.includes('第4ライン')),'FAQ 38: 第2ラインに出した翅けげんの移動先に、自分の第3ラインが空いていても第4ラインが出る');
+  await choose('第4ライン'); await choose('移動する');
+  s=await S();
+  ok(s.players[0].line[3].some(c=>c.key==='PR-032') && !s.players[0].line[1].length,'FAQ 38: 第4ラインへ移動する');
+  await close();
+  await p.evaluate(()=>{ state.phase=2; state.battle=null; fxClear(); render(); }); await p.click('#btnPhase'); await wait(100);
+  s=await S();
+  ok(s.players[0].line[1].some(c=>c.key==='PR-032') && !s.players[0].line[3].length && (await log()).includes('スライドステップ'),'FAQ 38: エンドフェイズのスライドステップで、前のライン（第2ライン）に移動する');
+  // 39: 首領デカケゲン(HB01-066) の効果のダメージは、バトルのダメージが全て確定してから与える。そのダメージでバトルしているホロビトが変わっても、バトルのダメージは変わらない
+  await setup({hand:['HB01-028','HB01-028'], line:[['HB01-001'],['HD01-001'],['HD01-001'],['HD01-001']], ena:[R(),R(),R(),R()], heart:[{k:'HD01-001',up:false},{k:'HB01-016',up:false}]},
+              {line:[['HB01-066']], heart:[{k:'HB01-086',up:false},{k:'HB01-086',up:false},{k:'HB01-086',up:false}]});
+  await battle(); await choose('雷桜迅雷'); await choose('雷桜迅雷');
+  ok((await log()).includes('バトルのダメージを先に確定する：相手が受けるダメージは 1（基本 1・ワザ「合術 雷桜迅雷」+1・ワザ「合術 雷桜迅雷」+1・2バリア −2）'),'FAQ 39: 首領デカケゲンの効果のダメージより先に、バトルのダメージ（1＋1＋1−2＝1）を確定する');
+  await choose('トリガーを使う'); await tap(await top(0,0)); await settle();
+  s=await S();
+  ok(s.players[0].line[0].slice(-1)[0].key==='HB01-016' && (await log()).includes('相手が受けるダメージ：1（基本 1・'),'FAQ 39: ハートから出た大豆 アズキチ（ダブルダメージ）が雷獣 レオに重なっても、相手に与えるダメージは1のまま');
+  await close();
+  // ダブルダメージを持つホロビトが勝ったあとで別のホロビトが重なっても、確定したダメージ（2＋1＋1−2＝2）は変わらない（聞かない）
+  await setup({hand:['HB01-028','HB01-028'], line:[['HB01-016'],['HD01-001'],['HD01-001'],['HD01-001']], ena:[R(),R(),R(),R()], heart:[{k:'HD01-001',up:false},{k:'PR-038',up:false}]},
+              {line:[['HB01-066']], heart:[{k:'HB01-086',up:false},{k:'HB01-086',up:false},{k:'HB01-086',up:false}]});
+  await battle(); await choose('雷桜迅雷'); await choose('雷桜迅雷'); await choose('トリガーを使う'); await tap(await top(0,0));
+  ok(!(await q()).includes('ダブルダメージを持っているか'),'FAQ 39: 勝った大豆 アズキチに紅合身 レオジンが重なっても、ダブルダメージを持っているかを聞かない（ダメージは確定済み）');
+  await settle();
+  s=await S();
+  ok((await log()).includes('相手が受けるダメージ：2（ダブルダメージ 2・ワザ「合術 雷桜迅雷」+1・ワザ「合術 雷桜迅雷」+1・2バリア −2）'),'FAQ 39: 確定していた2ダメージ（ダブルダメージ2＋1＋1−2バリア）を与える');
+  await close();
+  // 40: 下にカードがある来たる！ 恐怖の蜘蛛(HB01-088) が破壊されたら、蜘蛛だけがエナに置かれ、下のカードは墓地へ
+  await setup({line:[['HD01-001',{k:'HB01-088',turned:true}]], heart:H5},{line:[['HB01-060']], heart:H5});
+  await battle();
+  s=await S();
+  ok(s.players[0].ena.length===1 && s.players[0].ena[0].key==='HB01-088' && !s.players[0].ena[0].turned && s.players[0].grave.map(c=>c.key).join()==='HD01-001',
+     'FAQ 40: 下にカードがある来たる！ 恐怖の蜘蛛が破壊されると、蜘蛛だけが未使用でエナに置かれ、下のカードは墓地へ');
+  // 41: 滅獣 九郎坊(HB01-091) は、両隣のうち片方のラインにしか自分のホロビトがいなくても発動できる
+  await setup({hand:['HB01-091'], line:[['HD01-001']], heart:H5},{heart:H5});
+  await moveTo(await inZone(0,'hand','HB01-091'),'line',1);
+  pk=await picks();
+  ok(pk.length===1,'FAQ 41: 片方の隣（第1ライン）にしか自分のホロビトがいなくても、そのホロビトを選べる');
+  await tap(pk[0]);
+  s=await S();
+  ok(s.players[0].line[0][0].key==='HB01-091' && s.players[0].line[1][0].key==='HD01-001','FAQ 41: 選んだホロビトと位置を入れ替える');
+  await close();
+  // 42: 紅合身 レオジン(PR-038) の「他のファミリーのホロビト」は、このホロビト以外の、種族に「ファミリー」を含むホロビト（同じライガ・ファミリーも含む）
+  await setup({line:[['PR-038'],['HB01-001']]});
+  ok((await badges(0,0)).includes('+2000'),'FAQ 42: 同じライガ・ファミリーの雷獣 レオがいれば、紅合身 レオジンは +2000（'+(await badges(0,0))+'）');
+  await setup({line:[['PR-038'],['HB02-014']]});
+  ok((await badges(0,0)).includes('+2000'),'FAQ 42: フウガ・ファミリーの家長カマブキがいても +2000');
+  await setup({line:[['PR-038'],['HB01-016']]});
+  ok(!(await badges(0,0)).includes('+2000'),'FAQ 42: オウチ・コミューンの大豆 アズキチだけなら +2000 しない');
+  // 43: 鼠合 キュウジロウ・ソロキャンしなずいさま・義彦と正義の九郎坊の効果は、ブーストやワザを何回使っても1回だけ
+  await setup({hand:['HD01-001','HD01-001'], line:[['HD01-012']], ena:[R(),R()], heart:H5},{line:[['HB01-033']], heart:H5});
+  await battle(); await choose('ブーストで使う');
+  ok(!(await q()).includes('に当たる') && (await badges(0,0)).includes('+3000') && !(await badges(0,0)).includes('+3000?'),'FAQ 43: 鼠合 キュウジロウにブーストを使うと、聞かずに +3000 の印が付く（'+(await badges(0,0))+'）');
+  await choose('ブーストで使う'); await settle();
+  ok((await log()).includes('自分 13000（印字 6000＋効果 +3000＋ブースト「レオまる」+2000＋ブースト「レオまる」+2000）'),'FAQ 43: ブーストを2回使っても、鼠合 キュウジロウの +3000 は1回だけ（13000）');
+  await setup({hand:['HD02-009','HD02-009'], line:[['PR-016']], ena:['HD02-001','HD02-001'], heart:H5},{line:[['HB01-033']], heart:H5});
+  await battle(); await choose('ブーストで使う'); await choose('ブーストで使う'); await settle();
+  ok((await log()).includes('自分 8000（印字 2000＋効果 +2000＋ブースト「すやすやジャンボ」+2000＋ブースト「すやすやジャンボ」+2000）'),'FAQ 43: ブーストを2回使っても、ソロキャンしなずいさまの +2000 は1回だけ（8000）');
+  await setup({hand:['HD03-008','HD03-008'], line:[['HB01-079']], ena:[B(),B(),B(),B()], heart:H5},{line:[['HB02-026']], heart:H5});
+  await battle(); await useW('呪わば地獄まで'); await useW('呪わば地獄まで'); await settle();
+  ok((await log()).includes('自分 17000（印字 4000＋効果（エナ詠み ③） +3000＋ワザ「呪わば地獄まで」+5000＋ワザ「呪わば地獄まで」+5000）'),'FAQ 43: ワザを2枚使っても、義彦と正義の九郎坊の +3000 は1回だけ（17000）');
+  await close();
+  // 44: 運命の出会い レオとジン(PR-005) の「ブーストを使ったとき」は、ブーストを使うたびに発動する
+  await setup({hand:['HD01-001','HD01-001'], line:[['PR-005']], ena:[R(),R()], heart:H5},{line:[['HB01-060']], heart:H5});
+  await battle(); await choose('ブーストで使う');
+  ok((await hand(0))===2,'FAQ 44: 1回目のブーストで1枚引く（手札 2枚 → ブーストで1枚減り、1枚引いて 2枚）');
+  await choose('ブーストで使う'); await settle();
+  ok((await hand(0))===2,'FAQ 44: 2回目のブーストでも1枚引く（ブーストで1枚減り、1枚引いて 2枚）');
+  // 45: ダウンしていたガシャのすけ(HB01-071) に重ねた骸のガシャ(HB01-074)（ダウンしていない）が手札に戻ったら、ガシャのすけはダウンしていない状態を引き継ぐ
+  await setup({hand:['HD03-008','HD03-008'], line:[['HB01-097']], ena:[B(),B(),B(),B()], heart:H5},{line:[[{k:'HB01-071',turned:true},'HB01-074']], heart:H5});
+  await battle(); await useW('呪わば地獄まで'); await useW('呪わば地獄まで'); await choose('持ち主');
+  ok((await log()).includes('下の「ガシャのすけ」が一番上になり、ダウンしていない状態でその場に残る'),'FAQ 45: 骸のガシャが手札に戻ると、下のガシャのすけは（重ねる前はダウンしていても）ダウンしていない状態で残る');
+  await settle();
+  s=await S();
+  ok(s.players[1].line[0].length===1 && s.players[1].line[0][0].key==='HB01-071' && s.players[1].line[0][0].turned && (await log()).includes('相手「ガシャのすけ」がダメージを受けてダウンした'),
+     'FAQ 45: そのあとバトルに負けたガシャのすけは、破壊されずにダウンする（ダウンしていない状態だったため）');
+  await close();
 
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
