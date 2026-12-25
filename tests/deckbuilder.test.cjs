@@ -46,7 +46,7 @@ async function run(label, viewport, touch){
 
   // --- 絞り込み: 文字 ---
   await p.fill('#fQ','しなずいさま'); await wait(30);
-  ok(same(await shownSorted(),['HB01-034','HD02-001','PR-016']),'名前で絞り込める（しなずいさま → 3種類）');
+  ok(same(await shownSorted(),['HB01-034','HB02-035','HD02-001','PR-016']),'名前で絞り込める（しなずいさま → 4種類。さえずるしなずいさま HB02-035 を含む）');
   ok(await p.evaluate(()=>document.getElementById('fQ').classList.contains('on')),'使っている絞り込みに印が付く');
   await p.fill('#fQ','ライガ'); await wait(30);
   ok(same(await shownSorted(),where(d=>nameText(d).includes('ライガ'))),'種族の文字でも絞り込める（ライガ → '+where(d=>nameText(d).includes('ライガ')).length+'種類）');

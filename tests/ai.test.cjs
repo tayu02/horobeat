@@ -389,6 +389,30 @@ async function run(label, viewport, touch, full){
   const bar=await p.evaluate(()=>aiBar(state.players[1].line[0][0]));
   ok(bar===0,'（HB02-014）AI の見積もり: 正面に家長カマブキがいる翅けげんのバリアは 0（'+bar+'）');
 
+  // 蝦蟇童 ガマタロウ(HB02-056): バトルが終わったとき、AI はまだバトルしていない外側の、相手だけがいるラインへ移動して、もう一度バトルする
+  await setup({line:[['HD01-001'],['HD01-001']]},{line:[['HB02-056']], ena:['HD02-001','HD02-001','HD02-001']},{phase:1,first:1});
+  await p.click('#btnPhase'); await settle();
+  s=await S();
+  ok(s.players[1].line[1].some(c=>c.key==='HB02-056') && (await log()).includes('第2ライン：自分「レオまる」 対 相手「蝦蟇童 ガマタロウ」'),'（HB02-056）AI が、バトルのあと第2ラインへ移動して、そこでもバトルする');
+  ok(s.players[0].heart.length===4 && s.players[1].heart.every(c=>!c.turned),'（HB02-056）AI の蝦蟇童 ガマタロウが2回勝ち、自分は2ダメージを受ける');
+  // 内側の（もうバトルを終えた）ラインしか候補がなければ、AI は移動しない
+  await setup({line:[['HD01-001'],['HD01-001']]},{line:[[],['HB02-056']], ena:['HD02-001','HD02-001','HD02-001']},{phase:1,first:1});
+  await p.click('#btnPhase'); await settle();
+  s=await S();
+  ok(s.players[1].line[1].some(c=>c.key==='HB02-056') && (await log()).includes('相手（AI）：移動しない'),'（HB02-056）もうバトルを終えたラインしか候補がなければ、AI は移動しない');
+  // ダウンしていて、印字のパワーで勝てない相手しかいなければ、AI は移動しない
+  await setup({line:[['HB01-061'],['HB01-074']]},{line:[['HB02-056']], ena:['HD02-001','HD02-001','HD02-001']},{phase:1,first:1});
+  await p.click('#btnPhase'); await settle();
+  s=await S();
+  ok(s.players[1].line[0].some(c=>c.key==='HB02-056' && c.turned) && (await log()).includes('相手（AI）：移動しない'),'（HB02-056）負けてダウンしたあと、勝てない相手（骸のガシャ 7000）しかいなければ、AI は移動しない');
+  // さえずるしなずいさま(HB02-035): AI は、コスト5以上のホロビトにオーバービートされたら手札に戻す。上のホロビトが下のカードを数えるなら下に残す
+  const r1=await p.evaluate(()=>new Promise(res=>{ const P=state.players[1]; const mk=(k,u)=>({uid:u,owner:1,key:k,up:true,turned:false,note:''});
+    P.line=[[mk('HB02-035','Z1'),mk('PR-019','Z2')],[mk('HB02-035','Z3'),mk('HB01-049','Z4')],[],[],[]]; P.hand=[]; state.battle=null; state.phase=1; render();
+    const run=(u,cb)=>PART_FX.may_this_card_to_hand.run({card:findCard(u).card,pi:1},{},cb);
+    run('Z1',()=>run('Z3',()=>res({hand:P.hand.map(c=>c.key).join(), l0:P.line[0].map(c=>c.key).join(), l1:P.line[1].map(c=>c.key).join()}))); }));
+  ok(r1.hand==='HB02-035' && r1.l0==='PR-019','（HB02-035）AI は、怪鳥 ヨゲンの下になったさえずるしなずいさまを手札に戻す（'+JSON.stringify(r1)+'）');
+  ok(r1.l1==='HB02-035,HB01-049','（HB02-035）上のホロビトが「下にあるカード」を数える（ふわふわイロハとぶかぶかジャンボ）なら、AI は下に残す');
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
 }

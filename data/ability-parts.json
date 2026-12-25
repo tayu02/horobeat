@@ -821,6 +821,14 @@
     "note_only_while_front": {
       "role": "補足",
       "text": "（このホロビトが正面にいる間のみ失う）"
+    },
+    "overbeaten_by_cost_ge": {
+      "role": "発火条件2",
+      "text": "コスト{n}以上のホロビトにオーバービートされた"
+    },
+    "may_this_card_to_hand": {
+      "role": "効果",
+      "text": "このカードを手札に戻してもよい"
     }
   }
 }

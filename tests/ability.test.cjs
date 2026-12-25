@@ -43,6 +43,16 @@ const { ok } = H;
   const a14 = A.parse(T14, P).ability;
   ok(!a14.trigger && a14.effects[0] === 'front_loses_barrier' && a14.note.part === 'note_only_while_front', '発動のきっかけのない常時の効果（front_loses_barrier）と補足（note_only_while_front）として読む');
 
+  // 「コスト5以上のホロビトにオーバービートされたとき、このカードを手札に戻してもよい。」（さえずるしなずいさま HB02-035。2026-12-25）
+  const T35 = 'このホロビトがコスト5以上のホロビトにオーバービートされたとき、このカードを手札に戻してもよい。';
+  ok(rt(T35), '「コスト5以上のホロビトにオーバービートされたとき、このカードを手札に戻してもよい」を分解して組み立て直せる');
+  const a35 = A.parse(T35, P).ability;
+  ok(a35.trigger.event.part === 'overbeaten_by_cost_ge' && a35.trigger.event.args.n === 5 && a35.effects[0] === 'may_this_card_to_hand', 'きっかけは overbeaten_by_cost_ge（n=5）、効果は may_this_card_to_hand（「このカードを手札に戻す」this_card_to_hand とは別の部品）');
+  // エナ詠みの下の「このホロビトのバトルが終わったとき、相手のホロビトのみがいるラインを1つ選び、そのラインに移動してもよい。」（蝦蟇童 ガマタロウ HB02-056。2026-12-25）
+  const T56 = 'エナ詠み ③（自分のエナゾーンに緑のエナが3枚以上あるなら、このホロビトは以下の効果を得る）\n・このホロビトのバトルが終わったとき、相手のホロビトのみがいるラインを1つ選び、そのラインに移動してもよい。';
+  const a56 = A.parse(T56, P).ability;
+  ok(rt(T56) && a56.sub[0].trigger.event === 'ended' && a56.sub[0].effects[1] === 'may_move_to_that_line', 'エナ詠みの下の「バトルが終わったとき、…そのラインに移動してもよい」を、今ある部品だけで読める');
+
   // 転記ゆれの検出から除く「正当な違い」
   const R = '自分の赤のホロビトが4体以上ラインに出ているなら、このホロビトのパワーを+5000する。';
   ok(A.sameShape(R, '自分のホロビトが4体以上ラインに出ているなら、このホロビトのパワーを+4000する。', P), '省略できる語の有無と数字だけの違いは正当とみなす');

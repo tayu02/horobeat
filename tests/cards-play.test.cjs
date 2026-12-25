@@ -2138,6 +2138,81 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
      'FAQ 45: そのあとバトルに負けたガシャのすけは、破壊されずにダウンする（ダウンしていない状態だったため）');
   await close();
 
+  // ===== HB02-035 さえずるしなずいさま（2026-12-25 受領）=====
+  // このホロビトがコスト5以上のホロビトにオーバービートされたとき、このカードを手札に戻してもよい。
+  await setup({hand:['PR-019'], line:[['HB02-035']]});
+  await moveTo(await inZone(0,'hand','PR-019'),'line',0);
+  ok((await q()).includes('「さえずるしなずいさま」を手札に戻しますか') && (await log()).includes('コスト5以上のホロビト（「怪鳥 ヨゲン」コスト 5）にオーバービートされた'),
+     'HB02-035: コスト5の怪鳥 ヨゲンにオーバービートされたとき、手札に戻すか聞く');
+  await choose('手札に戻す');
+  s=await S();
+  ok(s.players[0].hand.some(c=>c.key==='HB02-035') && s.players[0].line[0].map(c=>c.key).join()==='PR-019','HB02-035: 「手札に戻す」で、このカードだけが手札に戻り、重ねたホロビトはラインに残る');
+  await close();
+  await setup({hand:['PR-019'], line:[['HB02-035']]});
+  await moveTo(await inZone(0,'hand','PR-019'),'line',0);
+  await choose('戻さない');
+  s=await S();
+  ok(!s.players[0].hand.length && s.players[0].line[0].map(c=>c.key).join()==='HB02-035,PR-019','HB02-035: 「戻さない」も選べる（下に残る）');
+  await close();
+  // コスト4のホロビトでは発動しない
+  await setup({hand:['HB01-038'], line:[['HB02-035']]});
+  await moveTo(await inZone(0,'hand','HB01-038'),'line',0);
+  s=await S();
+  ok((await q())==='' && s.players[0].line[0].map(c=>c.key).join()==='HB02-035,HB01-038' && !(await log()).includes('コスト5以上'),'HB02-035: コスト4のイツキと怪樹ふるそまにオーバービートされても発動しない');
+  // 下にほかのカードがあっても、このカードだけが戻る
+  await setup({hand:['HB01-057'], line:[['HD02-001','HB02-035']]});
+  await moveTo(await inZone(0,'hand','HB01-057'),'line',0);
+  ok((await log()).includes('（「滅獣 不死火」コスト 6）'),'HB02-035: 重ねたホロビトのいまのコストで判定する（滅獣 不死火はラインでコスト 5＋1 ＝ 6）');
+  await choose('手札に戻す');
+  s=await S();
+  ok(s.players[0].hand.map(c=>c.key).join()==='HB02-035' && s.players[0].line[0].map(c=>c.key).join()==='HD02-001,HB01-057','HB02-035: 下にほかのカードがあっても、このカードだけが手札に戻る（ほかの下のカードは残る）');
+  await close();
+
+  // ===== HB02-056 蝦蟇童 ガマタロウ（2026-12-25 受領）=====
+  // 1バリア／エナ詠み③（緑）・このホロビトのバトルが終わったとき、相手のホロビトのみがいるラインを1つ選び、そのラインに移動してもよい。
+  await setup({line:[['HB02-056']], ena:G3, heart:H5},{line:[['HD01-001'],['HD01-001']], heart:H5});
+  ok((await badges(0,0)).includes('エナ詠み') && (await badges(0,0)).includes('1バリア'),'HB02-056: 緑のエナが3枚 → エナ詠みと 1バリア の印');
+  await battle(); await passAll();
+  ok((await q()).includes('相手のホロビトのみがいるラインを1つ選んでください') && (await opts()).some(t=>t.includes('第2ライン')),'HB02-056: 第1ラインのバトルが終わったとき、相手のホロビトのみがいる第2ラインを選べる');
+  await choose('第2ライン'); await choose('移動する');
+  s=await S();
+  ok(s.players[0].line[1].some(c=>c.key==='HB02-056') && !s.players[0].line[0].length,'HB02-056: 選んだ第2ラインへ移動する');
+  await passAll(); await choose('トリガーを使わずに手札に加える'); await settle();
+  s=await S();
+  ok(s.players[1].heart.length===4 && s.players[0].heart.every(c=>!c.turned) && (await log()).includes('第2ライン：自分「蝦蟇童 ガマタロウ」 対 相手「レオまる」'),'HB02-056: 移動した先の第2ラインでもバトルする（第1ラインから外側へ順に処理。相手は2回負けて2ダメージ＝ハートを1枚失う）');
+  await close();
+  // 緑のエナが2枚 → 発動しない。第2ラインは相手だけなので、自分がダメージを受ける
+  await setup({line:[['HB02-056']], ena:['HD02-001','HD02-001'], heart:H5},{line:[['HD01-001'],['HD01-001']], heart:H5});
+  await battle(); await passAll(); await passAll(); await settle();
+  s=await S();
+  ok(s.players[0].line[0].some(c=>c.key==='HB02-056') && s.players[0].heart.filter(c=>c.turned).length===1 && !(await log()).includes('ラインを選んだ'),'HB02-056: 緑のエナが2枚なら発動しない（移動せず、第2ラインのダメージを受ける）');
+  await close();
+  // 負けてダウンしていても移動できる（1バリアでダメージは 0）。移動した先でも、通常通りバトルする
+  await setup({line:[['HB02-056']], ena:G3, heart:H5},{line:[['HB01-061'],['HD01-001']], heart:H5});
+  await battle(); await passAll();
+  await choose('第2ライン'); await choose('移動する');
+  s=await S();
+  ok(s.players[0].line[1][0].turned && s.players[0].heart.every(c=>!c.turned),'HB02-056: 負けてダウンしたあとでも移動できる（1バリアでダメージは 0。ダウンしたまま第2ラインへ）');
+  await passAll(); await settle();
+  s=await S();
+  ok(s.players[1].heart.filter(c=>c.turned).length===1,'HB02-056: ダウンしたまま移動した先でバトルして勝つ（4500 対 2000）');
+  await close();
+  // 候補がなければ、選べない
+  await setup({line:[['HB02-056']], ena:G3, heart:H5},{line:[['HD01-001']], heart:H5});
+  await battle(); await passAll(); await settle();
+  ok((await log()).includes('相手のホロビトのみがいるラインがないので、選べない') && (await log()).includes('ラインを選んでいないので、移動しない') && !(await log()).includes('手で処理してください'),
+     'HB02-056: 相手のホロビトのみがいるラインがなければ、移動しない（手で処理する案内は出さない）');
+  await close();
+  // 内側の（もうバトルを終えた）ラインへも移動できるが、そこではもうバトルしない
+  await setup({line:[[],['HB02-056']], ena:G3, heart:H5},{line:[['HD01-001'],['HD01-001']], heart:H5});
+  await battle(); await passAll(); await passAll();
+  ok((await opts()).some(t=>t.includes('第1ライン')),'HB02-056: もうバトルを終えた内側の第1ラインも選べる');
+  await choose('第1ライン'); await choose('移動する'); await settle();
+  s=await S();
+  ok(s.players[0].line[0].some(c=>c.key==='HB02-056') && s.players[1].heart.filter(c=>c.turned).length===1 && s.players[0].heart.filter(c=>c.turned).length===1,
+     'HB02-056: 内側のラインへ移動しても、そのラインのバトルはもう行わない（ダメージは第1ラインで自分が1、第2ラインで相手が1のまま）');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();
