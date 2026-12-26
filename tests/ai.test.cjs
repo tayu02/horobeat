@@ -413,6 +413,14 @@ async function run(label, viewport, touch, full){
   ok(r1.hand==='HB02-035' && r1.l0==='PR-019','（HB02-035）AI は、怪鳥 ヨゲンの下になったさえずるしなずいさまを手札に戻す（'+JSON.stringify(r1)+'）');
   ok(r1.l1==='HB02-035,HB01-049','（HB02-035）上のホロビトが「下にあるカード」を数える（ふわふわイロハとぶかぶかジャンボ）なら、AI は下に残す');
 
+  // 天弾合身 義郎坊(HB02-097): AI は、コスト1のワザを使うと得られる +2000 を数える（5000＋無知の視 3000 だけでは 9000 に届かないが、＋2000 で上回る）
+  await setup({line:[['HD02-015']]},{line:[['HB02-097']], hand:['HB01-076'], ena:E(5)},{phase:1,first:1});
+  const g97=await p.evaluate(()=>{ const P=state.players[1]; return aiActGainOn({c:P.hand[0],kind:'waza'}, P.line[0][0], AI_W); });
+  ok(g97===5000,'（HB02-097）AI の見積もり: コスト1のワザ（無知の視 +3000）を使うと、天弾合身 義郎坊の効果の分も入れて +5000（'+g97+'）');
+  await p.click('#btnPhase'); await settle();
+  s=await S();
+  ok(!s.players[1].hand.some(c=>c.key==='HB01-076') && top(s,0,0).turned,'（HB02-097）AI がワザを使い、10000 対 9000 で勝つ');
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
 }

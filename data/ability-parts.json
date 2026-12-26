@@ -829,6 +829,10 @@
     "may_this_card_to_hand": {
       "role": "効果",
       "text": "このカードを手札に戻してもよい"
+    },
+    "power_plus_own_tribe_cost_waza": {
+      "role": "効果",
+      "text": "コスト{c}のワザを{n}回以上使っている自分の{tribe}のホロビトは、パワーが+{p}される"
     }
   }
 }

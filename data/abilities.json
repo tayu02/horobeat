@@ -3069,6 +3069,33 @@
       ]
     }
   ],
+  "HB02-097": [
+    {
+      "keyword": {
+        "part": "ena_yomi",
+        "args": {
+          "n": 5,
+          "color": "青",
+          "subject": "このホロビト"
+        }
+      },
+      "sub": [
+        {
+          "effects": [
+            {
+              "part": "power_plus_own_tribe_cost_waza",
+              "args": {
+                "c": "1",
+                "n": 1,
+                "tribe": "オーダー",
+                "p": "2000"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "HB02-098": [
     {
       "trigger": {

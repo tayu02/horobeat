@@ -2213,6 +2213,47 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
      'HB02-056: 内側のラインへ移動しても、そのラインのバトルはもう行わない（ダメージは第1ラインで自分が1、第2ラインで相手が1のまま）');
   await close();
 
+  // ===== HB02-097 天弾合身 義郎坊（2026-12-27 受領）=====
+  // エナ詠み⑤（青）・コスト1のワザを1回以上使っている自分のオーダーのホロビトは、パワーが+2000される。
+  const B5=['HB01-074','HB01-074','HB01-074','HB01-074','HB01-074'];
+  await setup({hand:['HB01-076'], line:[['HB02-097']], ena:B5, heart:H5},{line:[['HB01-074']], heart:H5});
+  ok((await badges(0,0)).includes('エナ詠み') && !(await badges(0,0)).includes('パワー+2000'),'HB02-097: 青のエナが5枚 → エナ詠みの印。ワザを使う前は「パワー+2000」の印はない');
+  await battle(); await useW('無知の視'); await passAll(); await settle();
+  ok((await log()).includes('パワー：自分 10000') && (await log()).includes('「天弾合身 義郎坊」の効果 +2000'),'HB02-097: 5000＋ワザ 3000＋効果 2000 ＝ 10000 で骸のガシャ（7000）に勝つ');
+  await close();
+  // 別のラインにいる自分のオーダーのホロビトにも効く
+  await setup({hand:['HB01-076'], line:[['HB01-069'],['HB02-097']], ena:B5, heart:H5},{line:[['HB01-074']], heart:H5});
+  await battle(); await useW('無知の視'); await passAll(); await settle();
+  ok((await log()).includes('パワー：自分 9000') && (await log()).includes('「天弾合身 義郎坊」の効果 +2000'),'HB02-097: 第2ラインにいても、第1ラインのとうふ小僧（ギルド・オーダー）がコスト1のワザを使うと +2000（4000＋3000＋2000 ＝ 9000）');
+  await close();
+  // オーダーでないホロビトには効かない
+  await setup({hand:['HB01-076'], line:[['HD01-001'],['HB02-097']], ena:B5, heart:H5},{line:[['HB01-074']], heart:H5});
+  await battle(); await useW('無知の視'); await passAll(); await settle();
+  ok((await log()).includes('パワー：自分 5000') && !(await log()).includes('「天弾合身 義郎坊」の効果'),'HB02-097: 種族に「オーダー」を含まないレオまる（ライガ・ファミリー）には効かない（2000＋3000 ＝ 5000）');
+  await close();
+  // コスト2のワザでは満たさない
+  await setup({hand:['HD03-008'], line:[['HB02-097']], ena:B5, heart:H5},{line:[['HB01-074']], heart:H5});
+  await battle(); await useW('呪わば地獄まで'); await passAll(); await settle();
+  ok((await log()).includes('パワー：自分 10000') && !(await log()).includes('「天弾合身 義郎坊」の効果'),'HB02-097: コスト2のワザ（呪わば地獄まで）では満たさない（5000＋5000 ＝ 10000）');
+  await close();
+  // 青のエナが4枚ならエナ詠みを満たさない
+  await setup({hand:['HB01-076'], line:[['HB02-097']], ena:B5.slice(1), heart:H5},{line:[['HB01-074']], heart:H5});
+  await battle(); await useW('無知の視'); await passAll(); await settle();
+  ok((await log()).includes('パワー：自分 8000') && !(await log()).includes('「天弾合身 義郎坊」の効果'),'HB02-097: 青のエナが4枚なら効果を得ない（5000＋3000 ＝ 8000）');
+  await close();
+  // コスト1のワザを2枚使っても、足すのは1回（公式サイトのよくある質問 43）
+  await setup({hand:['HB01-076','HB01-076'], line:[['HB02-097']], ena:B5, heart:H5},{line:[['HB01-061']], heart:H5});
+  await battle(); await useW('無知の視');
+  ok((await badges(0,0)).includes('パワー+2000'),'HB02-097: コスト1のワザ（無知の視）を使うと、自分自身（ジャスティス・オーダー）に「パワー+2000」の印が付く');
+  await useW('無知の視'); await passAll(); await settle();
+  ok((await log()).includes('パワー：自分 13000') && (await log()).split('「天弾合身 義郎坊」の効果 +2000').length===2,'HB02-097: コスト1のワザを2枚使っても、足すのは1回（5000＋3000＋3000＋2000 ＝ 13000）');
+  await close();
+  // 正面が森合 フルツキでも、ホロビトの効果の +2000 は足す（ワザのパワーは足さない。公式サイトのよくある質問 35）
+  await setup({hand:['HB01-076'], line:[['HB02-097']], ena:B5, heart:H5},{line:[['HB01-060']], heart:H5});
+  await battle(); await useW('無知の視'); await passAll(); await settle();
+  ok((await log()).includes('パワー：自分 7000') && (await log()).includes('ワザ・ブーストの分は足さない') && (await log()).includes('「天弾合身 義郎坊」の効果 +2000'),'HB02-097: 正面が森合 フルツキのとき、ワザのパワーは足さないが、効果の +2000 は足す（5000＋2000 ＝ 7000）');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();
