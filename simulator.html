@@ -2278,7 +2278,7 @@ var PART_FX = {
       fxChoose("相手のホロビトのみがいるラインを" + a.n + "つ選んでください。",
         cands.map(function(c){ return "第" + (c.idx + 1) + "ライン（" + nm(findCard(c.uid).card) + " の正面）"; }),
         pick, function(){ x.lineIdx = null; fxLog("選ばなかった"); next(); }); } },
-  may_move_to_that_line:   { how:"選択", why:"このホロビトを、選んだ番号のラインへ動かす。重なっているカードがあるときは束ごと動かす（一番上だけを動かす根拠が印字にない）",
+  may_move_to_that_line:   { how:"選択", why:"このホロビトを、選んだ番号のラインへ動かす。重なっているカードがあるときは束ごと動かす（一番上だけを動かす根拠が印字にない）。バトルが終わったときに、まだバトルしていない外側のラインへ動いたら、そのラインの順番でもう一度バトルする（蝦蟇童 ガマタロウ HB02-056。総合ルール 6.3.1.1。依頼者の判断 2026-12-27 → rules_guess.md A-33）",
     run:function(x, a, next){
       var loc = locOf(x.card);
       if (x.lineIdx === null && loc && loc.zone === "line"){ fxLog("ラインを選んでいないので、移動しない"); return next(); }

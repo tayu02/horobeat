@@ -2177,6 +2177,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await choose('第2ライン'); await choose('移動する');
   s=await S();
   ok(s.players[0].line[1].some(c=>c.key==='HB02-056') && !s.players[0].line[0].length,'HB02-056: 選んだ第2ラインへ移動する');
+  // 移動した先でもう一度バトルする（依頼者の判断 2026-12-27。rules_guess.md A-33）
   await passAll(); await choose('トリガーを使わずに手札に加える'); await settle();
   s=await S();
   ok(s.players[1].heart.length===4 && s.players[0].heart.every(c=>!c.turned) && (await log()).includes('第2ライン：自分「蝦蟇童 ガマタロウ」 対 相手「レオまる」'),'HB02-056: 移動した先の第2ラインでもバトルする（第1ラインから外側へ順に処理。相手は2回負けて2ダメージ＝ハートを1枚失う）');
