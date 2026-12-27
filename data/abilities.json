@@ -2905,6 +2905,25 @@
       ]
     }
   ],
+  "HB02-067": [
+    {
+      "trigger": {
+        "subject": "this_holobito_battle",
+        "event": "ended"
+      },
+      "effects": [
+        {
+          "part": "select_own",
+          "args": {
+            "what": "エナ",
+            "n": 1,
+            "unit": "枚"
+          }
+        },
+        "make_unused"
+      ]
+    }
+  ],
   "HB02-087": [
     {
       "trigger": {
@@ -3047,6 +3066,32 @@
           "args": {
             "target": "このホロビトと自分のハート"
           }
+        }
+      ]
+    }
+  ],
+  "HB02-094": [
+    {
+      "trigger": {
+        "subject": "self_player",
+        "event": "ended_summon_phase"
+      },
+      "conditions": [
+        "this_card_in_grave"
+      ],
+      "effects": [
+        {
+          "part": "may_pay_ena",
+          "args": {
+            "n": 1
+          },
+          "then": "。"
+        },
+        {
+          "part": "this_card_to_hand",
+          "if": [
+            "did_so"
+          ]
         }
       ]
     }

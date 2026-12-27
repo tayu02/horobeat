@@ -2255,6 +2255,61 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok((await log()).includes('パワー：自分 7000') && (await log()).includes('ワザ・ブーストの分は足さない') && (await log()).includes('「天弾合身 義郎坊」の効果 +2000'),'HB02-097: 正面が森合 フルツキのとき、ワザのパワーは足さないが、効果の +2000 は足す（5000＋2000 ＝ 7000）');
   await close();
 
+  // ===== HB02-067 バイトのくらぼっこ・HB02-094 魂あれば憂いなし（2026-12-28 受領）=====
+  // HB02-067: PR-054 と同じ能力（バトルが終わったとき、自分のエナを1枚選び、未使用にする）
+  await setup({line:[['HB02-067']], ena:[{k:'HD01-001',turned:true},{k:'HD02-001',turned:true}]});
+  await tap(await top(0,0)); await fxbtn('バトルが終わったとき');
+  pk=await picks();
+  ok(pk.length===2,'HB02-067: 自分のエナを選ばせる（PR-054 と同じ）');
+  await tap(pk[1]);
+  s=await S();
+  ok(!s.players[0].ena[1].turned && s.players[0].ena[0].turned,'HB02-067: 選んだエナを未使用にする');
+  await close();
+  // HB02-094: 自分が召喚フェイズを終えたとき、このカードが墓地にあるなら、①を支払ってもよい。そうしたなら、このカードを手札に戻す。
+  await setup({grave:['HB02-094'], ena:['HB01-074','HB01-074'], heart:H5},{heart:H5});
+  await p.click('#btnPhase'); await wait(200);
+  ok((await q()).includes('「魂あれば憂いなし」：エナ 1 枚（青を含む）を支払いますか'),'HB02-094: 自分の召喚フェイズを終えるとき、墓地にあれば、エナを支払うか聞く');
+  await choose('支払う'); await settle();
+  s=await S();
+  ok(s.players[0].hand.some(c=>c.key==='HB02-094') && !s.players[0].grave.length && s.players[0].ena.filter(c=>c.turned).length===1,'HB02-094: 青のエナを1枚使用済みにして、墓地から手札に戻す');
+  ok(s.phase===1,'HB02-094: 処理のあと、フェイズが進む（後手の召喚フェイズ）');
+  await close();
+  await setup({grave:['HB02-094'], ena:['HB01-074','HB01-074'], heart:H5},{heart:H5});
+  await p.click('#btnPhase'); await wait(200);
+  await choose('支払わない'); await settle();
+  s=await S();
+  ok(s.players[0].grave.some(c=>c.key==='HB02-094') && s.players[0].ena.every(c=>!c.turned) && s.phase===1,'HB02-094: 「支払わない」なら墓地に残る（エナは使わない）');
+  await close();
+  // 未使用のエナに青がなければ支払えない（赤のエナだけ）
+  await setup({grave:['HB02-094'], ena:['HD01-001','HD01-001'], heart:H5},{heart:H5});
+  await p.click('#btnPhase'); await wait(200); await settle();
+  s=await S();
+  ok((await log()).includes('支払えない：1（青）。未使用のエナに青がない') && s.players[0].grave.some(c=>c.key==='HB02-094') && s.phase===1,'HB02-094: 未使用のエナに青がなければ、聞かずに支払えないと記録する（総合ルール 7.2.2.1）');
+  await close();
+  // 未使用のエナがなければ支払えない
+  await setup({grave:['HB02-094'], ena:[{k:'HB01-074',turned:true}], heart:H5},{heart:H5});
+  await p.click('#btnPhase'); await wait(200); await settle();
+  ok((await log()).includes('支払えない：1（青）。未使用のエナが 0 枚しかない'),'HB02-094: 未使用のエナがなければ支払えない');
+  await close();
+  // 手札やエナにあるときは発動しない。相手の召喚フェイズが終わるときも発動しない
+  await setup({hand:['HB02-094'], ena:['HB02-094','HB01-074'], heart:H5},{heart:H5});
+  await p.click('#btnPhase'); await wait(200); await settle();
+  s=await S();
+  ok((await q())==='' && !(await log()).includes('魂あれば憂いなし') && s.phase===1,'HB02-094: 手札・エナゾーンにあるときは発動しない');
+  await setup({grave:['HB02-094'], ena:['HB01-074','HB01-074'], heart:H5},{heart:H5});
+  await p.evaluate(()=>{ state.phase=1; render(); }); await p.click('#btnPhase'); await wait(200);
+  s=await S();
+  ok(!(await log()).includes('魂あれば憂いなし') && s.players[0].grave.some(c=>c.key==='HB02-094'),'HB02-094: 相手の召喚フェイズが終わるときは発動しない（「自分が」）');
+  await close();
+  // 墓地に2枚あれば、それぞれが発動する
+  await setup({grave:['HB02-094','HB02-094'], ena:['HB01-074','HB01-074','HB01-074'], heart:H5},{heart:H5});
+  await p.click('#btnPhase'); await wait(200);
+  ok((await q()).includes('同時に 2 つの自分の効果が発動します'),'HB02-094: 墓地に2枚あれば、それぞれが発動する（処理する順番を選ぶ。総合ルール 7.8.4）');
+  await ans(0); await choose('支払う'); await choose('支払う'); await settle();
+  s=await S();
+  ok(s.players[0].hand.filter(c=>c.key==='HB02-094').length===2 && s.players[0].ena.filter(c=>c.turned).length===2,'HB02-094: 2枚とも、1枚ずつ支払って手札に戻せる');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();

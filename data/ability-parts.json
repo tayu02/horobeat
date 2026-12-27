@@ -833,6 +833,14 @@
     "power_plus_own_tribe_cost_waza": {
       "role": "効果",
       "text": "コスト{c}のワザを{n}回以上使っている自分の{tribe}のホロビトは、パワーが+{p}される"
+    },
+    "this_card_in_grave": {
+      "role": "効果条件",
+      "text": "このカードが墓地にある"
+    },
+    "may_pay_ena": {
+      "role": "効果",
+      "text": "{n:circled}を支払ってもよい"
     }
   }
 }

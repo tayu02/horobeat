@@ -421,6 +421,16 @@ async function run(label, viewport, touch, full){
   s=await S();
   ok(!s.players[1].hand.some(c=>c.key==='HB01-076') && top(s,0,0).turned,'（HB02-097）AI がワザを使い、10000 対 9000 で勝つ');
 
+  // 魂あれば憂いなし(HB02-094): AI は、支払ったあとも戻したワザを使えるエナが残るときだけ支払う
+  await setup({},{grave:['HB02-094'], ena:E(2), flags:{enaCharged:true}},{phase:0,first:1});
+  await until(()=>state.phase===1,6000);
+  s=await S();
+  ok((await log()).includes('相手（AI）：エナを支払う') && s.players[1].hand.some(c=>c.key==='HB02-094') && s.players[1].ena.filter(c=>c.turned).length===1,'（HB02-094）AI は、未使用のエナが2枚あれば、1枚支払って墓地から手札に戻す');
+  await setup({},{grave:['HB02-094'], ena:E(1), flags:{enaCharged:true}},{phase:0,first:1});
+  await until(()=>state.phase===1,6000);
+  s=await S();
+  ok((await log()).includes('相手（AI）：エナは支払わない') && s.players[1].grave.some(c=>c.key==='HB02-094'),'（HB02-094）未使用のエナが1枚だけなら、AI は支払わない（戻しても使うエナが残らない）');
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
 }
