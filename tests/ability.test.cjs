@@ -78,6 +78,12 @@ const { ok } = H;
   ok(rt(T30) && a30.effects[0] === 'holo_power_gain_doubled' && !a30.trigger && !(a30.conditions || []).length,
      '「ホロビトの効果によりこのホロビトのパワーが上がるなら、かわりに2倍上がる」を、常時の効果 holo_power_gain_doubled として読める');
 
+  // 焔掃合身 不死火翔(HB02-065)。2026-12-29
+  const T65 = 'このホロビトがバトルに勝ったとき、このホロビトより後ろのラインにいるすべての相手のホロビトに1ダメージを与える。\n（勝ったときの効果は、トリガーより先に発動する）';
+  const a65 = A.parse(T65, P).ability;
+  ok(rt(T65) && a65.trigger.event === 'won_battle' && a65.effects[0].part === 'damage_all_opp_behind' && a65.effects[0].args.n === 1 && a65.note.part === 'note_win_fx_before_trigger',
+     '「このホロビトより後ろのラインにいるすべての相手のホロビトに1ダメージを与える。（勝ったときの効果は、トリガーより先に発動する）」を読める');
+
   // 転記ゆれの検出から除く「正当な違い」
   const R = '自分の赤のホロビトが4体以上ラインに出ているなら、このホロビトのパワーを+5000する。';
   ok(A.sameShape(R, '自分のホロビトが4体以上ラインに出ているなら、このホロビトのパワーを+4000する。', P), '省略できる語の有無と数字だけの違いは正当とみなす');

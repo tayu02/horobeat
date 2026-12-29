@@ -446,6 +446,12 @@ async function run(label, viewport, touch, full){
   await setup({line:[[],['HD01-001']]},{line:[[],['HB02-030'],['HB02-032']]},{phase:1,first:1});
   ok(await p.evaluate(()=>{ const c=state.players[1].line[1][0]; return nbrPowerItems(c).length===1 && holoGainDoubled(c); }),'（HB02-030）ナナヒナの隣の 煙合 えんジェルマン は、ホロビトの効果で上がる分が2倍になる');
 
+  // 焔掃合身 不死火翔(HB02-065): AI が勝ったとき、後ろのラインの人のホロビト全てに1ダメージ
+  await setup({line:[['HD01-001'],['HD01-004'],[{k:'HD02-003',turned:true}]], heart:Array(5).fill('HD01-001')},{line:[['HB02-065']], heart:Array(5).fill('HD01-001')},{phase:1,first:1});
+  await p.click('#btnPhase'); await settle();
+  s=await S();
+  ok(s.players[0].line[1][0].turned && !s.players[0].line[2].length && (await log()).includes('後ろのラインにいる自分のホロビト かたきらうわ・つくものジャンボ に 1 ダメージ'),'（HB02-065）AI の 焔掃合身 不死火翔 が勝つと、後ろのラインの人のホロビトがダウン・破壊される');
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
 }

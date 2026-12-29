@@ -858,6 +858,14 @@
     "holo_power_gain_doubled": {
       "role": "効果",
       "text": "ホロビトの効果によりこのホロビトのパワーが上がるなら、かわりに2倍上がる"
+    },
+    "damage_all_opp_behind": {
+      "role": "効果",
+      "text": "このホロビトより後ろのラインにいるすべての相手のホロビトに{n}ダメージを与える"
+    },
+    "note_win_fx_before_trigger": {
+      "role": "補足",
+      "text": "（勝ったときの効果は、トリガーより先に発動する）"
     }
   }
 }

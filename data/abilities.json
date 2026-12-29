@@ -2915,6 +2915,29 @@
       ]
     }
   ],
+  "HB02-065": [
+    {
+      "keyword": "double_damage"
+    },
+    {
+      "trigger": {
+        "subject": "this_holobito",
+        "event": "won_battle"
+      },
+      "effects": [
+        {
+          "part": "damage_all_opp_behind",
+          "args": {
+            "n": 1
+          }
+        }
+      ],
+      "note": {
+        "part": "note_win_fx_before_trigger",
+        "sep": "\n"
+      }
+    }
+  ],
   "HB02-067": [
     {
       "trigger": {

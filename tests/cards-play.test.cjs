@@ -2364,6 +2364,35 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok((await log()).includes('自分 6000（印字 6000）'),'HB02-030: ホロビトの効果で上がっていなければ、印字の 6000 のまま');
   await close();
 
+  // ===== HB02-065 焔掃合身 不死火翔（2026-12-29 受領）=====
+  // このホロビトがバトルに勝ったとき、このホロビトより後ろのラインにいるすべての相手のホロビトに1ダメージを与える。（勝ったときの効果は、トリガーより先に発動する）
+  await setup({line:[[],['HB02-065']], heart:H5},{line:[['HD02-003'],['HD01-001'],['HD01-004'],[{k:'HD02-003',turned:true}],[{k:'HD01-007',turned:true}]], heart:H5});
+  await battle();
+  s=await S(); let L65=await log();
+  ok(L65.includes('第2ラインより後ろのラインにいる相手のホロビト かたきらうわ・つくものジャンボ・Jr. 赤えい に 1 ダメージ'),'HB02-065: 勝ったとき、後ろのライン（第3〜5ライン）の相手のホロビト全てに1ダメージ '+JSON.stringify(L65.slice(-500)));
+  ok(s.players[1].line[2][0].turned && !s.players[1].line[3].length && s.players[1].grave.some(c=>c.key==='HD02-003'),'HB02-065: 縦向きのホロビトはダウンし、ダウンしていたホロビトは破壊されて墓地へ');
+  ok(s.players[1].line[4].length===1 && s.players[1].line[4][0].turned && L65.includes('「Jr. 赤えい」は「このホロビトは破壊されない」を持つため、ダウンしたまま残る'),'HB02-065: 「破壊されない」を持つホロビトは、ダウンしたまま残る');
+  ok(s.players[1].line[0].length===1 && !s.players[1].line[0][0].turned,'HB02-065: 前のライン（第1ライン）の相手のホロビトには与えない');
+  ok(L65.indexOf('後ろのラインにいる相手のホロビト')>=0 && L65.indexOf('後ろのラインにいる相手のホロビト') < L65.indexOf('相手が受けるダメージ：2（ダブルダメージ 2）') && (await q()).includes('チェック処理'),'HB02-065: 勝ったときの効果を、バトルのダメージとチェック（トリガー）より先に処理する（印字の注記）');
+  await close();
+  // 後ろのラインに相手のホロビトがいなければ何も起きない。第5ラインなら後ろのラインがない
+  await setup({line:[[],[],[],[],['HB02-065']], heart:H5},{line:[['HD02-003'],[],[],[],['HD01-001']], heart:H5});
+  await battle();
+  s=await S();
+  ok((await log()).includes('第5ラインより後ろのラインに、相手のホロビトはいない') && !s.players[1].line[0][0].turned,'HB02-065: 第5ラインで勝っても、後ろのラインがないのでダメージは与えない');
+  await close();
+  // 負けたときは発動しない
+  await setup({line:[['HB02-065']], heart:H5},{line:[['HB01-061'],['HD01-001']], heart:H5});
+  await battle();
+  s=await S();
+  ok(!(await log()).includes('後ろのライン') && !s.players[1].line[1][0].turned,'HB02-065: バトルに負けたときは発動しない（14000 対 18000）');
+  await close();
+  // ダメージでダウンした相手のホロビトの「ダウンしたとき」の効果は発動する
+  await setup({line:[['HB02-065']], heart:H5},{line:[['HD01-001'],['HD03-002']], heart:H5, deck:['HD01-001','HD01-001']});
+  await battle();
+  ok((await log()).includes('【配管工アゲルとクラゲ火】ダウンした'),'HB02-065: この効果でダウンした相手のホロビトの「ダウンしたとき」の効果が発動する');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();
