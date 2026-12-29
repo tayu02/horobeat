@@ -2310,6 +2310,60 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(s.players[0].hand.filter(c=>c.key==='HB02-094').length===2 && s.players[0].ena.filter(c=>c.turned).length===2,'HB02-094: 2枚とも、1枚ずつ支払って手札に戻せる');
   await close();
 
+  // ===== PR-044 翠合身 不死火翔・HB02-030 煙合 えんジェルマン（2026-12-29 受領）=====
+  // PR-044: このホロビトの下にブラッドのカードがあるなら、このホロビトのパワーを+2000する。
+  await setup({line:[['HB01-034','PR-044'],['HD01-001','PR-044'],['PR-044']], heart:H5},{heart:H5});
+  ok((await badges(0,0)).includes('+2000') && !(await badges(0,1)).includes('+2000') && !(await badges(0,2)).includes('+2000'),'PR-044: 下にブラッドのカード（しなずいさま）があるときだけ「+2000」の印（下が赤のレオまる・下にカードなしでは付かない）');
+  // PR-044: このホロビトがバトルに勝ったとき、手札からコスト9以下のブラッドのホロビトを1体選び、このホロビトにオーバービートさせてもよい。（コストは支払わない）
+  await setup({line:[['HB01-034','PR-044']], hand:['HB01-065','HD01-005','HD02-001','HB01-061'], heart:H5},{line:[['HB01-074']], heart:H5});
+  await battle();
+  ok((await log()).includes('自分 9000（印字 7000＋効果 +2000'),'PR-044: 下にブラッドのカードがあるので 7000+2000=9000 で、骸のガシャ 7000 に勝つ');
+  s=await S(); pk=(await picks()).map(u=>s.players[0].hand.find(c=>c.uid===u).key).sort();
+  ok(pk.join()==='HB01-065,HD02-001','PR-044: 勝ったとき、手札のコスト9以下のブラッドのホロビトを選べる（コスト2のしなずいさまも選べる。赤のカマイチ・コスト10の巨ダマは選べない） '+pk.join());
+  await tap(s.players[0].hand.find(c=>c.key==='HB01-065').uid); await settle();
+  s=await S();
+  ok(s.players[0].line[0].map(c=>c.key).join()==='HB01-034,PR-044,HB01-065' && !s.players[0].ena.some(c=>c.turned),'PR-044: 選んだ 霊炎合身 不死火翔 を、翠合身 不死火翔 の上にオーバービートで出す（コストは支払わない）');
+  ok((await log()).includes('相手が受けるダメージ：1（基本 1）') && s.players[1].heart.length===5 && s.players[1].line[0][0].turned,'PR-044: そのバトルのダメージは、勝った 翠合身 不死火翔 で計算する（1ダメージ。重ねた 霊炎合身 のダブルダメージは数えない）');
+  await close();
+  // 選ばなければ重ねない
+  await setup({line:[['HB01-034','PR-044']], hand:['HB01-065'], heart:H5},{line:[['HB01-074']], heart:H5});
+  await battle(); await p.click('#pickCancel'); await settle();
+  s=await S();
+  ok(s.players[0].line[0].length===2 && s.players[0].hand.length===1 && (await log()).includes('手札からは選ばなかった'),'PR-044: 「選ばない」なら、オーバービートさせない');
+  await close();
+  // 手札にブラッドのホロビトがなければ選ばせない。負けたときは発動しない
+  await setup({line:[['HB01-034','PR-044']], hand:['HD01-005'], heart:H5},{line:[['HB01-074']], heart:H5});
+  await battle(); await settle();
+  ok((await log()).includes('手札に、コスト9以下のブラッドのホロビトがないので、選ばない'),'PR-044: 手札にコスト9以下のブラッドのホロビトがなければ、選ばせない');
+  await setup({line:[['PR-044']], hand:['HB01-065'], heart:H5},{line:[['HB01-061']], heart:H5});
+  await battle(); await settle();
+  s=await S();
+  ok(!(await log()).includes('【翠合身 不死火翔】バトルに勝った') && s.players[0].hand.length===1,'PR-044: バトルに負けたときは発動しない（7000 対 18000）');
+  await close();
+  // HB02-030: ホロビトの効果によりこのホロビトのパワーが上がるなら、かわりに2倍上がる。
+  await setup({line:[[],['HB02-030'],['HB02-032']], heart:H5},{line:[[],['HB01-061']], heart:H5});
+  ok((await badges(0,1)).includes('パワー+6000') && (await badges(0,1)).includes('ホロビトの効果のパワー2倍'),'HB02-030: ナナヒナの隣にいると「パワー+6000」の印（+3000 の2倍）');
+  await battle();
+  ok((await log()).includes('自分 12000（印字 6000＋「幻陽合身 ナナヒナ」の効果 +3000（「煙合 えんジェルマン」の効果で2倍 +6000）'),'HB02-030: ナナヒナの効果 +3000 が2倍になり、6000+6000=12000');
+  await close();
+  // ワザのパワーは2倍にしない。ブーストの分は、2倍にするかを聞く
+  await setup({line:[[],['HB02-030'],['HB02-032']], hand:['HB01-010','HD01-001'], ena:['HD01-001','HD01-001','HD01-001'], heart:H5},{line:[[],['HB01-061']], heart:H5});
+  await battle(); await useW('二番戦陣'); await useW('レオまる');
+  ok((await q()).includes('ブースト「レオまる」の +2000 を、ホロビトの効果による上昇として2倍にするかは資料にありません') && (await opts())[0].includes('2倍にする'),'HB02-030: ブーストを使ったら、その分を2倍にするかを聞く（資料にない → rules_guess.md B-5）');
+  await choose('2倍にしない');
+  ok((await log()).includes('自分 17000（印字 6000＋「幻陽合身 ナナヒナ」の効果 +3000（「煙合 えんジェルマン」の効果で2倍 +6000）＋ワザ「二番戦陣」+3000＋ブースト「レオまる」+2000）'),'HB02-030: ワザのパワー +3000 は2倍にしない。「2倍にしない」ならブーストも +2000 のまま（17000）');
+  await close();
+  await setup({line:[[],['HB02-030'],['HB02-032']], hand:['HD01-001'], ena:['HD01-001'], heart:H5},{line:[[],['HB01-061']], heart:H5});
+  await battle(); await useW('レオまる'); await choose('2倍にする');
+  ok((await log()).includes('ブースト「レオまる」+2000＋ブースト「レオまる」の2倍の分 +2000'),'HB02-030: 「2倍にする」なら、ブーストの分をもう +2000 足す（16000）');
+  await close();
+  // ナナヒナの隣でないホロビト・相手のホロビトは2倍にならない
+  await setup({line:[['HB02-030'],[],['HB02-032']], heart:H5},{line:[['HD01-001']], heart:H5});
+  ok(!(await badges(0,0)).includes('パワー+'),'HB02-030: 上げる効果がなければ、パワーの印は付かない');
+  await battle();
+  ok((await log()).includes('自分 6000（印字 6000）'),'HB02-030: ホロビトの効果で上がっていなければ、印字の 6000 のまま');
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();

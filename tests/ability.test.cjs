@@ -65,6 +65,19 @@ const { ok } = H;
   ok(rt(T94) && a94.conditions[0] === 'this_card_in_grave' && a94.effects[0].part === 'may_pay_ena' && a94.effects[0].args.n === 1 && a94.effects[1].part === 'this_card_to_hand',
      '「このカードが墓地にあるなら、①を支払ってもよい。そうしたなら、このカードを手札に戻す」を、条件 this_card_in_grave・効果 may_pay_ena（丸数字 ① → 1）として読める');
 
+  // 翠合身 不死火翔(PR-044)・煙合 えんジェルマン(HB02-030)。2026-12-29
+  const T44a = 'このホロビトの下にブラッドのカードがあるなら、このホロビトのパワーを+2000する。';
+  const T44b = 'このホロビトがバトルに勝ったとき、手札からコスト9以下のブラッドのホロビトを1体選び、このホロビトにオーバービートさせてもよい。（コストは支払わない）';
+  const T30 = 'ホロビトの効果によりこのホロビトのパワーが上がるなら、かわりに2倍上がる。';
+  const a44a = A.parse(T44a, P).ability, a44b = A.parse(T44b, P).ability, a30 = A.parse(T30, P).ability;
+  ok(rt(T44a) && a44a.conditions[0].part === 'under_has_kind' && a44a.conditions[0].args.kind === 'ブラッド' && a44a.effects[0].part === 'power_plus' && a44a.effects[0].args.n === 2000,
+     '「このホロビトの下にブラッドのカードがあるなら、このホロビトのパワーを+2000する」を、条件 under_has_kind（種族 ブラッド）として読める');
+  ok(rt(T44b) && a44b.trigger.event === 'won_battle' && a44b.effects[0].part === 'select_from_hand_cost_le_kind' && a44b.effects[0].args.n === 9 && a44b.effects[0].args.kind === 'ブラッド' &&
+     a44b.effects[1] === 'may_overbeat_selected_onto_this' && a44b.note === 'note_no_cost',
+     '「手札からコスト9以下のブラッドのホロビトを1体選び、このホロビトにオーバービートさせてもよい。（コストは支払わない）」を読める');
+  ok(rt(T30) && a30.effects[0] === 'holo_power_gain_doubled' && !a30.trigger && !(a30.conditions || []).length,
+     '「ホロビトの効果によりこのホロビトのパワーが上がるなら、かわりに2倍上がる」を、常時の効果 holo_power_gain_doubled として読める');
+
   // 転記ゆれの検出から除く「正当な違い」
   const R = '自分の赤のホロビトが4体以上ラインに出ているなら、このホロビトのパワーを+5000する。';
   ok(A.sameShape(R, '自分のホロビトが4体以上ラインに出ているなら、このホロビトのパワーを+4000する。', P), '省略できる語の有無と数字だけの違いは正当とみなす');

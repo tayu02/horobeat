@@ -841,6 +841,23 @@
     "may_pay_ena": {
       "role": "効果",
       "text": "{n:circled}を支払ってもよい"
+    },
+    "under_has_kind": {
+      "role": "効果条件",
+      "text": "このホロビトの下に{kind}のカードがある"
+    },
+    "select_from_hand_cost_le_kind": {
+      "role": "効果",
+      "text": "手札からコスト{n}以下の{kind}のホロビトを{m}体選ぶ",
+      "ren": "手札からコスト{n}以下の{kind}のホロビトを{m}体選び"
+    },
+    "may_overbeat_selected_onto_this": {
+      "role": "効果",
+      "text": "このホロビトにオーバービートさせてもよい"
+    },
+    "holo_power_gain_doubled": {
+      "role": "効果",
+      "text": "ホロビトの効果によりこのホロビトのパワーが上がるなら、かわりに2倍上がる"
     }
   }
 }

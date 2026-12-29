@@ -431,6 +431,21 @@ async function run(label, viewport, touch, full){
   s=await S();
   ok((await log()).includes('相手（AI）：エナは支払わない') && s.players[1].grave.some(c=>c.key==='HB02-094'),'（HB02-094）未使用のエナが1枚だけなら、AI は支払わない（戻しても使うエナが残らない）');
 
+  // 翠合身 不死火翔(PR-044): AI は、バトルに勝ったら、手札のブラッドのホロビトのうち印字のパワーがいちばん大きいものを重ねる
+  await setup({line:[['HD01-001']], heart:Array(5).fill('HD01-001')},{line:[['HB01-034','PR-044']], hand:['HD02-001','HB01-065','HD01-005'], heart:Array(5).fill('HD01-001')},{phase:1,first:1});
+  await p.click('#btnPhase'); await settle();
+  s=await S();
+  ok(top(s,1,0).key==='HB01-065' && s.players[1].line[0].length===3 && s.players[1].hand.length===2,'（PR-044）AI は、勝ったら手札の 霊炎合身 不死火翔（14000）を 翠合身 不死火翔 に重ねる（コスト2のしなずいさまは選ばない）');
+  ok((await log()).includes('受けるダメージ：1（基本 1）'),'（PR-044）重ねたあとも、そのバトルのダメージは 1（勝ったのは 翠合身 不死火翔。霊炎合身のダブルダメージは数えない）');
+  // 手札にパワーの小さいブラッドしかなく、ダウンしていなければ重ねない
+  await setup({line:[['HD01-001']], heart:Array(5).fill('HD01-001')},{line:[['PR-044']], hand:['HD02-001'], heart:Array(5).fill('HD01-001')},{phase:1,first:1});
+  await p.click('#btnPhase'); await settle();
+  s=await S();
+  ok(top(s,1,0).key==='PR-044' && s.players[1].hand.length===1 && (await log()).includes('手札からは選ばない'),'（PR-044）手札にパワーの小さいブラッドしかなければ、AI は重ねない');
+  // 煙合 えんジェルマン(HB02-030): AI の見積もりでも、ホロビトの効果で上がる分を2倍に数える
+  await setup({line:[[],['HD01-001']]},{line:[[],['HB02-030'],['HB02-032']]},{phase:1,first:1});
+  ok(await p.evaluate(()=>{ const c=state.players[1].line[1][0]; return nbrPowerItems(c).length===1 && holoGainDoubled(c); }),'（HB02-030）ナナヒナの隣の 煙合 えんジェルマン は、ホロビトの効果で上がる分が2倍になる');
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
 }
