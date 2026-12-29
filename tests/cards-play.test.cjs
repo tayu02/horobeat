@@ -2346,16 +2346,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await battle();
   ok((await log()).includes('自分 12000（印字 6000＋「幻陽合身 ナナヒナ」の効果 +3000（「煙合 えんジェルマン」の効果で2倍 +6000）'),'HB02-030: ナナヒナの効果 +3000 が2倍になり、6000+6000=12000');
   await close();
-  // ワザのパワーは2倍にしない。ブーストの分は、2倍にするかを聞く
+  // ワザのパワーもブーストの分も2倍にしない（ブーストは効果とは別。依頼者の判断 2026-12-29 → rules_guess.md A-35）。聞かない
   await setup({line:[[],['HB02-030'],['HB02-032']], hand:['HB01-010','HD01-001'], ena:['HD01-001','HD01-001','HD01-001'], heart:H5},{line:[[],['HB01-061']], heart:H5});
-  await battle(); await useW('二番戦陣'); await useW('レオまる');
-  ok((await q()).includes('ブースト「レオまる」の +2000 を、ホロビトの効果による上昇として2倍にするかは資料にありません') && (await opts())[0].includes('2倍にする'),'HB02-030: ブーストを使ったら、その分を2倍にするかを聞く（資料にない → rules_guess.md B-5）');
-  await choose('2倍にしない');
-  ok((await log()).includes('自分 17000（印字 6000＋「幻陽合身 ナナヒナ」の効果 +3000（「煙合 えんジェルマン」の効果で2倍 +6000）＋ワザ「二番戦陣」+3000＋ブースト「レオまる」+2000）'),'HB02-030: ワザのパワー +3000 は2倍にしない。「2倍にしない」ならブーストも +2000 のまま（17000）');
-  await close();
-  await setup({line:[[],['HB02-030'],['HB02-032']], hand:['HD01-001'], ena:['HD01-001'], heart:H5},{line:[[],['HB01-061']], heart:H5});
-  await battle(); await useW('レオまる'); await choose('2倍にする');
-  ok((await log()).includes('ブースト「レオまる」+2000＋ブースト「レオまる」の2倍の分 +2000'),'HB02-030: 「2倍にする」なら、ブーストの分をもう +2000 足す（16000）');
+  await battle(); await useW('二番戦陣'); await useW('レオまる'); await passAll(); await settle();
+  let L30=await log();
+  ok(L30.includes('自分 17000（印字 6000＋「幻陽合身 ナナヒナ」の効果 +3000（「煙合 えんジェルマン」の効果で2倍 +6000）＋ワザ「二番戦陣」+3000＋ブースト「レオまる」+2000）'),'HB02-030: ワザのパワー +3000 とブースト +2000 は2倍にしない（6000+6000+3000+2000=17000） '+JSON.stringify(L30.slice(0,700)));
+  ok(!L30.includes('2倍の分') && !(await q()).includes('2倍にしますか'),'HB02-030: ブーストの分を2倍にするかは聞かない（依頼者の判断。rules_guess.md A-35）');
   await close();
   // ナナヒナの隣でないホロビト・相手のホロビトは2倍にならない
   await setup({line:[['HB02-030'],[],['HB02-032']], heart:H5},{line:[['HD01-001']], heart:H5});
