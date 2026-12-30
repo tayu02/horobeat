@@ -1427,7 +1427,7 @@ var PART_FX = {
           fxLog("「" + nm(me) + "」を自分の効果で破壊し、墓地に置いた" + (cards.length > 1 ? "（重なっていたカードも同時に。束の " + cards.length + " 枚。総合ルール 7.4.1.1）" : ""));
           render(); afterDestroy(me, next);
         };
-        if (mind === "on"){ fxLog("「" + nm(me) + "」は「このホロビトは破壊されない」を持つため、破壊しない"); return next(); }
+        if (mind === "on"){ fxLog("「" + nm(me) + "」は「このホロビトは破壊されない」を持つため、自分の「破壊する」効果も受けない（総合ルール 9.11.1）"); return next(); }
         if (mind === "q" || mind === "u")
           return fxChoose("「" + nm(me) + "」の「破壊されない」の条件を満たしているか判定できません。破壊されないとして扱いますか？",
             ["破壊されない（破壊しない）", "破壊する"], function(i){ if (i === 0){ fxLog("破壊しなかった"); next(); } else mgo(); }, stop);

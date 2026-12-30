@@ -2426,6 +2426,16 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok((await q()).includes('「禍喰らい 呪白蛇」は必ずバトルに勝つ（印字の効果。パワーは比べない） → 自分の勝ち'),'HB02-096: 結果の画面に「必ずバトルに勝つ」と理由を出す '+JSON.stringify((await q()).slice(0,200)));
   await close();
 
+  // 「破壊されない」効果が適用されているなら、自分の「破壊する」効果も受けない（総合ルール 9.11.1。依頼者の確認 2026-12-31）。
+  // いまのカードに、ほかのホロビトへ「破壊されない」を与えるものはないので、判定の関数を差し替えて確かめる
+  await setup({line:[['HB02-096']], ena:B10, heart:H5},{line:[['HB01-061']], heart:H5});
+  await p.evaluate(()=>{ window.__ind=indestructibleSt; indestructibleSt=function(c){ return cardDef(c) && cardDef(c).id==='HB02-096' ? 'on' : window.__ind(c); }; });
+  await battle();
+  s=await S();
+  ok(s.players[0].line[0].length===1 && !s.players[0].grave.some(c=>c.key==='HB02-096') && (await log()).includes('自分の「破壊する」効果も受けない（総合ルール 9.11.1）'),'HB02-096: 「破壊されない」が適用されているなら、バトルが終わったときの自分の効果でも破壊されない');
+  await p.evaluate(()=>{ indestructibleSt=window.__ind; });
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();
