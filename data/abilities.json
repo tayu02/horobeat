@@ -3147,6 +3147,43 @@
       ]
     }
   ],
+  "HB02-096": [
+    {
+      "keyword": {
+        "part": "ena_yomi",
+        "args": {
+          "n": 10,
+          "color": "青",
+          "subject": "このホロビト"
+        }
+      },
+      "sub": [
+        {
+          "trigger": {
+            "subject": "this_holobito_battle",
+            "event": "ended"
+          },
+          "effects": [
+            {
+              "part": "destroy",
+              "args": {
+                "target": "このホロビト"
+              }
+            }
+          ]
+        },
+        {
+          "effects": [
+            "always_wins_battle"
+          ],
+          "note": {
+            "part": "note_both_win_draw",
+            "sep": "\n"
+          }
+        }
+      ]
+    }
+  ],
   "HB02-097": [
     {
       "keyword": {

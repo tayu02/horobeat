@@ -866,6 +866,14 @@
     "note_win_fx_before_trigger": {
       "role": "補足",
       "text": "（勝ったときの効果は、トリガーより先に発動する）"
+    },
+    "always_wins_battle": {
+      "role": "効果",
+      "text": "このホロビトは必ずバトルに勝つ"
+    },
+    "note_both_win_draw": {
+      "role": "補足",
+      "text": "（バトルしている両方のホロビトが効果により勝つなら、かわりにそのバトルは引き分けになる）"
     }
   }
 }

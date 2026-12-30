@@ -452,6 +452,18 @@ async function run(label, viewport, touch, full){
   s=await S();
   ok(s.players[0].line[1][0].turned && !s.players[0].line[2].length && (await log()).includes('後ろのラインにいる自分のホロビト かたきらうわ・つくものジャンボ に 1 ダメージ'),'（HB02-065）AI の 焔掃合身 不死火翔 が勝つと、後ろのラインの人のホロビトがダウン・破壊される');
 
+  // 禍喰らい 呪白蛇(HB02-096): AI は、必ず勝つバトルではワザ・ブーストを使わない。見通しでも勝ちと数える
+  await setup({line:[['HB01-061']], heart:Array(5).fill('HD01-001')},{line:[['HB02-096']], hand:['HB01-076'], ena:E(10), heart:Array(5).fill('HD01-001')},{phase:1,first:1});
+  ok(await p.evaluate(()=>{ const L=aiLines(1,0,AI_W)[0]; return L.a.aw===true && L.a.sd>0 && aiEval(1,[L],false,null,AI_W)>0; }),'（HB02-096）AI の見通し: 青のエナが10枚あれば、3000 対 18000 でも勝ちと数え、バトルのあと破壊される損も数える');
+  await p.click('#btnPhase'); await settle();
+  s=await S();
+  ok((await log()).includes('相手（AI）：このホロビトは必ずバトルに勝つので、パス') && s.players[1].hand.some(c=>c.key==='HB01-076') && top(s,0,0).turned && s.players[1].grave.some(c=>c.key==='HB02-096'),'（HB02-096）AI はワザを使わずに勝ち、バトルが終わったとき 禍喰らい 呪白蛇 は破壊される');
+  // 人の 禍喰らい 呪白蛇 が必ず勝つバトルでは、AI はワザを使わない
+  await setup({line:[['HB02-096']], ena:E(10), heart:Array(5).fill('HD01-001')},{line:[['HB02-097']], hand:['HB01-076'], ena:E(5), heart:Array(5).fill('HD01-001')},{phase:1,first:1});
+  await p.click('#btnPhase'); await settle();
+  s=await S();
+  ok((await log()).includes('相手（AI）：相手のホロビトは必ずバトルに勝つので、パス') && s.players[1].hand.some(c=>c.key==='HB01-076'),'（HB02-096）人のホロビトが必ず勝つバトルでは、AI はワザを使わない');
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
 }

@@ -84,6 +84,13 @@ const { ok } = H;
   ok(rt(T65) && a65.trigger.event === 'won_battle' && a65.effects[0].part === 'damage_all_opp_behind' && a65.effects[0].args.n === 1 && a65.note.part === 'note_win_fx_before_trigger',
      '「このホロビトより後ろのラインにいるすべての相手のホロビトに1ダメージを与える。（勝ったときの効果は、トリガーより先に発動する）」を読める');
 
+  // 禍喰らい 呪白蛇(HB02-096)。2026-12-31
+  const T96 = 'エナ詠み ⑩（自分のエナゾーンに青のエナが10枚以上あるなら、このホロビトは以下の効果を得る）\n・このホロビトのバトルが終わったとき、このホロビトを破壊する。\n・このホロビトは必ずバトルに勝つ。\n（バトルしている両方のホロビトが効果により勝つなら、かわりにそのバトルは引き分けになる）';
+  const a96 = A.parse(T96, P).ability;
+  ok(rt(T96) && a96.keyword.args.n === 10 && a96.sub[0].trigger.event === 'ended' && a96.sub[0].effects[0].part === 'destroy' && a96.sub[0].effects[0].args.target === 'このホロビト' &&
+     a96.sub[1].effects[0] === 'always_wins_battle' && a96.sub[1].note.part === 'note_both_win_draw',
+     '「エナ詠み ⑩ ・…このホロビトを破壊する。・このホロビトは必ずバトルに勝つ。（両方のホロビトが効果により勝つなら…引き分けになる）」を読める');
+
   // 転記ゆれの検出から除く「正当な違い」
   const R = '自分の赤のホロビトが4体以上ラインに出ているなら、このホロビトのパワーを+5000する。';
   ok(A.sameShape(R, '自分のホロビトが4体以上ラインに出ているなら、このホロビトのパワーを+4000する。', P), '省略できる語の有無と数字だけの違いは正当とみなす');

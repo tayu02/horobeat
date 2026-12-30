@@ -2389,6 +2389,43 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok((await log()).includes('【配管工アゲルとクラゲ火】ダウンした'),'HB02-065: この効果でダウンした相手のホロビトの「ダウンしたとき」の効果が発動する');
   await close();
 
+  // ===== HB02-096 禍喰らい 呪白蛇（2026-12-31 受領）=====
+  // エナ詠み ⑩ ・このホロビトのバトルが終わったとき、このホロビトを破壊する。・このホロビトは必ずバトルに勝つ。（両方のホロビトが効果により勝つなら、かわりに引き分け）
+  const B10=Array(10).fill('HB01-074');
+  await setup({line:[['HB02-096']], ena:B10, heart:H5},{line:[['HB01-061']], heart:H5});
+  ok((await badges(0,0)).includes('必ずバトルに勝つ'),'HB02-096: 青のエナが10枚あれば「必ずバトルに勝つ」の印');
+  await battle();
+  s=await S(); let L96=await log();
+  ok(L96.includes('自分 3000（印字 3000） 対 相手 18000（印字 18000）。「禍喰らい 呪白蛇」は必ずバトルに勝つ（印字の効果。パワーは比べない） → 自分の勝ち'),'HB02-096: パワー 3000 対 18000 でも、必ずバトルに勝つ '+JSON.stringify(L96.slice(0,500)));
+  ok(s.players[1].line[0][0].turned && s.players[1].heart[4].turned && L96.includes('相手が受けるダメージ：1（基本 1）'),'HB02-096: 勝ったので、相手のホロビトとハートに1ダメージ');
+  ok(!s.players[0].line[0].length && s.players[0].grave.some(c=>c.key==='HB02-096') && L96.includes('「禍喰らい 呪白蛇」を自分の効果で破壊し、墓地に置いた'),'HB02-096: バトルが終わったとき、このホロビトを破壊する（墓地へ）');
+  await close();
+  // 青のエナが9枚なら、効果を得ない（ふつうにパワーを比べて負ける。自分の効果では破壊されない）
+  await setup({line:[['HB02-096']], ena:B10.slice(1), heart:H5},{line:[['HB01-061']], heart:H5});
+  ok(!(await badges(0,0)).includes('必ずバトルに勝つ'),'HB02-096: 青のエナが9枚では印が付かない');
+  await battle();
+  s=await S();
+  ok((await log()).includes('→ 相手の勝ち') && s.players[0].line[0].length===1 && s.players[0].line[0][0].turned && !(await log()).includes('自分の効果で破壊'),'HB02-096: エナ詠みを満たさなければ、パワーを比べて負け、バトルのあとも破壊されない（ダウンするだけ）');
+  await close();
+  // 両方が必ず勝つなら、かわりに引き分け
+  await setup({line:[['HB02-096']], ena:B10, heart:H5},{line:[['HB02-096']], ena:B10, heart:H5});
+  await battle();
+  s=await S(); L96=await log();
+  ok(L96.includes('両方のホロビトが効果により必ずバトルに勝つので、かわりに引き分け（印字の注記） → 引き分け') && L96.includes('引き分けなので、ハートはダメージを受けない'),'HB02-096: 両方のホロビトが必ず勝つなら、かわりに引き分け（ハートはダメージを受けない）');
+  ok(!s.players[0].line[0].length && !s.players[1].line[0].length && s.players[0].grave.some(c=>c.key==='HB02-096') && s.players[1].grave.some(c=>c.key==='HB02-096'),'HB02-096: 引き分けでお互いダウンし、バトルが終わったときにどちらも破壊される');
+  await close();
+  // 相手のホロビトがいないライン（不戦勝）でも、バトルが終わったときに破壊される
+  await setup({line:[['HB02-096']], ena:B10, heart:H5},{heart:H5});
+  await battle();
+  s=await S();
+  ok(!s.players[0].line[0].length && s.players[1].heart[4].turned && (await log()).includes('自分の効果で破壊'),'HB02-096: 不戦勝でも、バトルが終わったときに破壊される');
+  await close();
+  // ワザを使っても結果は変わらない（相手が 18000 のままでも勝つ）。結果の画面に理由を出す
+  await setup({line:[['HB02-096']], ena:B10, heart:H5},{line:[['HB01-061']], heart:H5});
+  await p.evaluate(()=>{ state.phase=1; render(); }); await p.click('#btnPhase'); await wait(600);
+  ok((await q()).includes('「禍喰らい 呪白蛇」は必ずバトルに勝つ（印字の効果。パワーは比べない） → 自分の勝ち'),'HB02-096: 結果の画面に「必ずバトルに勝つ」と理由を出す '+JSON.stringify((await q()).slice(0,200)));
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();
