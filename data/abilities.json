@@ -2938,6 +2938,29 @@
       }
     }
   ],
+  "HB02-066": [
+    {
+      "keyword": "double_overbeat"
+    },
+    {
+      "effects": [
+        {
+          "part": "double_overbeat_round_power_plus",
+          "args": {
+            "n": 15000
+          }
+        }
+      ]
+    },
+    {
+      "keyword": "triple_damage"
+    },
+    {
+      "effects": [
+        "cannot_be_overbeaten_no_comma"
+      ]
+    }
+  ],
   "HB02-067": [
     {
       "trigger": {

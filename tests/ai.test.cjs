@@ -464,6 +464,13 @@ async function run(label, viewport, touch, full){
   s=await S();
   ok((await log()).includes('相手（AI）：相手のホロビトは必ずバトルに勝つので、パス') && s.players[1].hand.some(c=>c.key==='HB01-076'),'（HB02-096）人のホロビトが必ず勝つバトルでは、AI はワザを使わない');
 
+  // 禍翼双重 羅鬼雲斎(HB02-066): AI は、ダブルオーバービートで出たラウンドの +15000 を見通しに数えて出す
+  await setup({line:[['HB01-061']], heart:Array(5).fill('HD01-001')},{hand:['HB02-066'], ena:Array(7).fill('HD02-001'), line:[['HD02-004'],['HD02-011']], heart:Array(5).fill('HD01-001'), flags:{enaCharged:true}},{phase:0,first:1});
+  ok(await until(()=>state.phase===1,6000),'（HB02-066）AI が召喚フェイズを終える');
+  s=await S();
+  ok(s.players[1].line[0].length===3 && s.players[1].line[0][2].key==='HB02-066' && s.players[1].ena.filter(c=>c.turned).length===7 && await p.evaluate(()=>aiLinePow(1,0,lineTop(1,0)))===30000,
+    '（HB02-066）AI はエナ7枚でダブルオーバービートで出し、そのラウンドのパワーを 30000 と数える '+JSON.stringify(s.players[1].line.map(st=>st.map(c=>c.key))));
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
 }

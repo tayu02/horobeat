@@ -2436,6 +2436,45 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await p.evaluate(()=>{ indestructibleSt=window.__ind; });
   await close();
 
+  // ===== HB02-066 禍翼双重 羅鬼雲斎（2027-01-01 受領）=====
+  // ダブルオーバービート／このホロビトがダブルオーバービートで出たラウンド中、このホロビトのパワーは+15000される。／トリプルダメージ／このホロビトにはオーバービートできない。
+  const G7=Array(7).fill('HD02-001');
+  await setup({hand:['HB02-066'], line:[['HD02-004'],['HD02-011']], ena:G7, heart:H5},{line:[['HB01-061']], heart:H5});
+  await tap(await inZone(0,'hand','HB02-066'));
+  const dob66=await p.evaluate(()=>[...document.querySelectorAll('#sheet button[data-dob]')].map(b=>({i:b.dataset.dob,dis:b.disabled,t:b.textContent})));
+  ok(dob66.length>=1 && !dob66[0].dis && dob66[0].t.includes('エナ 7'),'HB02-066: コスト15 −（2体のコストの合計 3＋5）＝ エナ 7 でダブルオーバービートできる '+JSON.stringify(dob66));
+  await click('button[data-dob="0"]');
+  await ans(0); await wait(300);
+  await ans(0); await wait(300);
+  s=await S();
+  ok(s.players[0].line[0].length===3 && s.players[0].line[0][2].key==='HB02-066' && s.players[0].ena.every(e=>e.turned),'HB02-066: 第1ラインにダブルオーバービートで出る（エナ7枚を使用済みに） '+JSON.stringify(s.players[0].line.map(st=>st.map(c=>c.key))));
+  await close();
+  ok((await badges(0,0)).includes('+15000') && (await badges(0,0)).includes('トリプルダメージ') && (await badges(0,0)).includes('オーバービートされない'),'HB02-066: ダブルオーバービートで出たラウンド中は「+15000」の印。「トリプルダメージ」「オーバービートされない」の印も出る '+(await badges(0,0)));
+  ok(await p.evaluate(()=>aiLinePow(0,0,lineTop(0,0)))===30000,'HB02-066: AI の見積もりでも、出たラウンド中のパワーは 30000');
+  await battle();
+  let L66=await log();
+  ok(L66.includes('自分 30000（印字 15000＋効果 +15000（ダブルオーバービートで出たラウンド）') && L66.includes('→ 自分の勝ち') && L66.includes('受けるダメージ：3'),'HB02-066: バトルでは 15000＋15000＝30000 で 18000 に勝ち、相手プレイヤーに3ダメージ '+JSON.stringify(L66.slice(-700)));
+  await close();
+  // 次のラウンドには +15000 されない
+  await setup({line:[['HD02-004','HD02-011','HB02-066']], heart:H5},{line:[['HB01-061']], heart:H5});
+  await p.evaluate(()=>{ lineTop(0,0).dobRound=state.round; render(); });
+  ok((await badges(0,0)).includes('+15000'),'HB02-066: （準備）ダブルオーバービートで出たラウンド');
+  await p.evaluate(()=>{ state.round++; render(); });
+  ok(!(await badges(0,0)).includes('+15000') && await p.evaluate(()=>aiLinePow(0,0,lineTop(0,0)))===15000,'HB02-066: 次のラウンドには +15000 されない（パワー 15000）');
+  await battle();
+  ok((await log()).includes('自分 15000（印字 15000。') && (await log()).includes('→ 相手の勝ち'),'HB02-066: 次のラウンドのバトルは 15000 対 18000 で負ける');
+  await close();
+  // トリガーなどの効果で、通常のオーバービートで出たときは +15000 されない。ダブルオーバービートを選べば +15000 される
+  await setup({hand:['HB02-066'], line:[['HD02-004'],['HD02-011']], heart:H5},{heart:H5});
+  await p.evaluate(()=>{ pickOver(0, state.players[0].hand[0], function(){}, function(){}); });
+  await wait(300);
+  await choose('通常のオーバービート'); await wait(300);
+  pk=await picks(); if (pk.length) await tap(pk[0]);
+  await wait(400);
+  s=await S();
+  ok(s.players[0].line.some(st=>st.length===2 && st[1].key==='HB02-066') && !(await badges(0,s.players[0].line.findIndex(st=>st.length===2))).includes('+15000'),'HB02-066: 効果による通常のオーバービートで出たときは、+15000 されない '+JSON.stringify(s.players[0].line.map(st=>st.map(c=>c.key))));
+  await close();
+
   ok(errs.length===0,'JSエラーなし '+errs.join(' | '));
   await b.close();
   await H.finish();
